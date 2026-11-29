@@ -71,8 +71,9 @@ export function getDatesInRange(dateFrom: string, dateTo: string, maxDays = 62):
 
 /**
  * Fusionne la liste des employés RH avec les utilisateurs de chantier (Conducteur de travaux,
- * Magasinier, Métreur vérificateur) afin que TOUT le personnel affecté au chantier apparaisse
- * dans les feuilles de pointage et les synthèses mensuelles.
+ * Magasinier, Métreur vérificateur) ET les utilisateurs du siège central (type === 'CENTRAL')
+ * afin que TOUT le personnel (chantier et siège) apparaisse dans les feuilles de pointage
+ * et les synthèses mensuelles.
  */
 export function mergeAllPersonnelWithSiteUsers(
   employes: Employe[],
@@ -87,28 +88,70 @@ export function mergeAllPersonnelWithSiteUsers(
   const virtualFromUsers: Employe[] = [];
 
   utilisateurs
-    .filter(u => u.statut === 'ACTIF' && u.type === 'CHANTIER')
+    .filter(u => u.statut === 'ACTIF' && (u.type === 'CHANTIER' || u.type === 'CENTRAL'))
     .forEach(u => {
       const key = `${u.nom.trim().toLowerCase()}|${u.prenom.trim().toLowerCase()}`;
       if (existingKeys.has(key)) return;
       existingKeys.add(key);
 
       const posteLower = (u.poste || '').toLowerCase();
-      const isMagasinier = posteLower.includes('magasinier');
-      const rolePrefix = posteLower.includes('conducteur')
-        ? 'CT'
-        : posteLower.includes('métreur') || posteLower.includes('metreur')
-          ? 'MET'
-          : isMagasinier
-            ? 'MAG'
-            : 'ENC';
+      const isCentral = u.type === 'CENTRAL';
 
-      const targetChantier = u.chantiers_assignes?.[0] || 'cht-001';
+      let matriculePrefix = 'ENC';
+      let matriculeGroup = 'ENC';
+      let categorie: Employe['categorie'] = 'INGENIEUR';
+      let targetChantier = u.chantiers_assignes?.[0] || 'cht-001';
+      let targetChantierNom = targetChantier;
+
+      if (isCentral) {
+        targetChantier = 'siege';
+        targetChantierNom = 'Siège Administratif (Alger)';
+        matriculeGroup = 'SIEGE';
+
+        if (posteLower.includes('comptable') || posteLower.includes('finance')) {
+          matriculePrefix = 'CPT';
+          categorie = 'COMPTABLE';
+        } else if (posteLower.includes('commercial') || posteLower.includes('vefa')) {
+          matriculePrefix = 'COM';
+          categorie = 'COMMERCIAL';
+        } else if (posteLower.includes('juriste')) {
+          matriculePrefix = 'JUR';
+          categorie = 'JURISTE';
+        } else if (posteLower.includes('assistant')) {
+          matriculePrefix = 'AST';
+          categorie = 'ASSISTANT';
+        } else if (posteLower.includes('technique') || posteLower.includes('ingénieur') || posteLower.includes('ingenieur')) {
+          matriculePrefix = 'TECH';
+          categorie = 'INGENIEUR';
+        } else if (posteLower.includes('rh') || posteLower.includes('ressources humaines')) {
+          matriculePrefix = 'RH';
+          categorie = 'CADRE_ADMINISTRATIF';
+        } else if (posteLower.includes('achat') || posteLower.includes('appro')) {
+          matriculePrefix = 'ACH';
+          categorie = 'CADRE_ADMINISTRATIF';
+        } else if (posteLower.includes('gérant') || posteLower.includes('gerant') || posteLower.includes('directeur') || posteLower.includes('admin')) {
+          matriculePrefix = 'DIR';
+          categorie = 'CADRE_ADMINISTRATIF';
+        } else {
+          matriculePrefix = 'ADM';
+          categorie = 'CADRE_ADMINISTRATIF';
+        }
+      } else {
+        const isMagasinier = posteLower.includes('magasinier');
+        matriculePrefix = posteLower.includes('conducteur')
+          ? 'CT'
+          : posteLower.includes('métreur') || posteLower.includes('metreur')
+            ? 'MET'
+            : isMagasinier
+              ? 'MAG'
+              : 'ENC';
+        categorie = isMagasinier ? 'CADRE_ADMINISTRATIF' : 'INGENIEUR';
+      }
 
       virtualFromUsers.push({
         id: `usr-${u.id}`,
         entreprise_id: 'ent-001',
-        matricule: `ENC-${rolePrefix}-${u.id.slice(-4).toUpperCase()}`,
+        matricule: `${matriculeGroup}-${matriculePrefix}-${u.id.slice(-4).toUpperCase()}`,
         nom: u.nom,
         prenom: u.prenom,
         date_naissance: '1988-01-01',
@@ -123,13 +166,13 @@ export function mergeAllPersonnelWithSiteUsers(
         wilaya: 'Alger',
         personne_urgence_nom: '',
         personne_urgence_tel: '',
-        categorie: isMagasinier ? 'CADRE_ADMINISTRATIF' : 'INGENIEUR',
-        qualification: u.poste || 'Encadrement Chantier',
+        categorie,
+        qualification: u.poste || (isCentral ? 'Personnel Siège' : 'Encadrement Chantier'),
         type_contrat: 'CDI',
         date_embauche: '2024-01-01',
         salaire_base_dzd: 0,
         chantier_actuel_id: targetChantier,
-        chantier_actuel_nom: targetChantier,
+        chantier_actuel_nom: targetChantierNom,
         date_affectation_actuelle: '2024-01-01',
         statut: 'ACTIF',
         documents_fournis: {
