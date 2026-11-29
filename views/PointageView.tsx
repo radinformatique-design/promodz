@@ -113,6 +113,9 @@ export const PointageView: React.FC = () => {
   // Navigation interne pour le RH Central : 'siege', 'chantiers', ou 'mensuel' (synthèse du mois / période configurable)
   const [rhActiveTab, setRhActiveTab] = useState<'siege' | 'chantiers' | 'mensuel'>('siege');
 
+  // Navigation interne pour le Conducteur de Travaux : 'quotidien' ou 'mensuel'
+  const [conducteurActiveTab, setConducteurActiveTab] = useState<'quotidien' | 'mensuel'>('quotidien');
+
   // Sélections de travail
   const [selectedDate, setSelectedDate] = useState<string>(() => new Date().toISOString().split('T')[0]);
   const [selectedConsultationChantierId, setSelectedConsultationChantierId] = useState<string>('ALL');
@@ -414,6 +417,28 @@ export const PointageView: React.FC = () => {
             </button>
           </div>
         )}
+
+        {/* Navigation pour le Conducteur de Travaux : Quotidien vs Mois / Période */}
+        {isConducteur && (
+          <div className="flex items-center gap-2 mt-8 bg-slate-950/70 p-1.5 rounded-2xl w-full sm:w-fit border border-white/10 overflow-x-auto">
+            <button
+              onClick={() => setConducteurActiveTab('quotidien')}
+              className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
+                conducteurActiveTab === 'quotidien' ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/40' : 'text-slate-300 hover:bg-white/5'
+              }`}
+            >
+              <Clock className="w-4 h-4" /> Pointage Quotidien (Mon Chantier)
+            </button>
+            <button
+              onClick={() => setConducteurActiveTab('mensuel')}
+              className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
+                conducteurActiveTab === 'mensuel' ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/40' : 'text-slate-300 hover:bg-white/5'
+              }`}
+            >
+              <Calendar className="w-4 h-4" /> Pointage du Mois / Période
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Message Feedback */}
@@ -477,15 +502,32 @@ export const PointageView: React.FC = () => {
         </div>
       )}
 
-      {/* Vue Mensuelle / Période Configurable (RH) */}
-      {isRH && rhActiveTab === 'mensuel' ? (
+      {/* Vue Mensuelle / Période Configurable (RH ou Conducteur de Travaux) */}
+      {(isRH && rhActiveTab === 'mensuel') || (isConducteur && conducteurActiveTab === 'mensuel') ? (
         <PointageMensuelPanel
-          pointages={pointages}
-          employes={employes}
-          utilisateurs={utilisateurs}
-          chantiers={allChantiers}
-          title="Pointage du Mois & Période Configurable (Du / Au)"
-          subtitle="Grille complète du 1er au dernier jour du mois (ou Du / Au) incluant tout le personnel (ouvriers, conducteur, magasinier, métreur) avec week-ends et jours fériés."
+          pointages={isConducteur ? pointages.filter(p => p.chantier_id === conducteurChantierId) : pointages}
+          employes={isConducteur ? employes.filter(e => e.chantier_actuel_id === conducteurChantierId) : employes}
+          utilisateurs={
+            isConducteur
+              ? utilisateurs.filter(
+                  u =>
+                    u.type === 'CHANTIER' &&
+                    (u.chantiers_assignes?.includes(conducteurChantierId) ||
+                      (!u.chantiers_assignes?.length && conducteurChantierId === 'cht-001'))
+                )
+              : utilisateurs
+          }
+          chantiers={isConducteur ? allChantiers.filter(c => c.id === conducteurChantierId) : allChantiers}
+          title={
+            isConducteur
+              ? `Pointage du Mois — ${targetChantierObj?.nom_projet || 'Mon Chantier'}`
+              : 'Pointage du Mois & Période Configurable (Du / Au)'
+          }
+          subtitle={
+            isConducteur
+              ? 'Grille complète du 1er au dernier jour du mois (ou Du / Au) de votre chantier, incluant tout le personnel (ouvriers, conducteur, magasinier, métreur) avec week-ends et jours fériés.'
+              : 'Grille complète du 1er au dernier jour du mois (ou Du / Au) incluant tout le personnel (ouvriers, conducteur, magasinier, métreur) avec week-ends et jours fériés.'
+          }
         />
       ) : (
         <>
