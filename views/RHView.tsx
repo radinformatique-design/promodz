@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
+import { PointageMensuelPanel } from '../components/PointageMensuelPanel';
 import {
   Users,
   UserCheck,
@@ -134,6 +135,7 @@ const QUALIFICATION_LABELS: Record<string, string> = {
 export const RHView: React.FC = () => {
   const {
     employes,
+    utilisateurs,
     addEmploye,
     updateEmploye,
     transfererEmploye,
@@ -1607,95 +1609,16 @@ export const RHView: React.FC = () => {
         </div>
       )}
 
-      {/* 6. SUPERVISION CENTRALISÉE DES POINTAGES */}
+      {/* 6. SUPERVISION CENTRALISÉE DES POINTAGES (MOIS / PÉRIODE CONFIGURABLE) */}
       {activeTab === 'pointages' && (
-        <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-5 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <Clock3 className="w-4 h-4 text-purple-600" />
-                Supervision Centralisée des Feuilles de Pointage Journalier (Multi-Chantiers)
-              </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Consolidation des données enregistrées par les conducteurs de travaux sur le terrain.
-              </p>
-            </div>
-            <div className="flex items-center gap-3">
-              <span className="text-xs font-semibold text-slate-700 bg-slate-100 px-3 py-1.5 rounded-lg border border-slate-200">
-                Date : {todayStr}
-              </span>
-            </div>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="bg-slate-100 text-slate-600 font-semibold border-b border-slate-200">
-                  <th className="py-2.5 px-3">Chantier</th>
-                  <th className="py-2.5 px-3">Ouvrier & Matricule</th>
-                  <th className="py-2.5 px-3">Statut Pointé</th>
-                  <th className="py-2.5 px-3">Heure d'Entrée</th>
-                  <th className="py-2.5 px-3">Heures Validées</th>
-                  <th className="py-2.5 px-3">Observations Terrain</th>
-                  <th className="py-2.5 px-3">Saisi par</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {todayPointages.map(ptg => {
-                  const chantier = allChantiers.find(c => c.id === ptg.chantier_id);
-                  return (
-                    <tr key={ptg.id} className="hover:bg-slate-50/80">
-                      <td className="py-2.5 px-3 font-semibold text-slate-900">
-                        {chantier?.nom_projet || ptg.chantier_id}
-                      </td>
-                      <td className="py-2.5 px-3">
-                        <p className="font-bold text-slate-800">{ptg.employe_nom}</p>
-                        <p className="text-[10px] text-slate-400 font-mono">{ptg.employe_matricule}</p>
-                      </td>
-                      <td className="py-2.5 px-3">
-                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                          ptg.statut === 'PRESENT'
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : ptg.statut === 'RETARD'
-                            ? 'bg-amber-100 text-amber-800'
-                            : ptg.statut === 'ABSENT_INJUSTIFIE'
-                            ? 'bg-rose-100 text-rose-800'
-                            : 'bg-blue-100 text-blue-800'
-                        }`}>
-                          {ptg.statut === 'PRESENT' && <CheckCircle2 className="w-3 h-3 text-emerald-600" />}
-                          {ptg.statut === 'RETARD' && <Clock className="w-3 h-3 text-amber-600" />}
-                          {ptg.statut === 'ABSENT_INJUSTIFIE' && <XCircle className="w-3 h-3 text-rose-600" />}
-                          {ptg.statut}
-                          {ptg.minutes_retard ? ` (+${ptg.minutes_retard}m)` : ''}
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-3 font-mono text-[11px] text-slate-700">
-                        {ptg.heure_arrivee || '--:--'}
-                      </td>
-                      <td className="py-2.5 px-3 font-bold text-slate-800">
-                        {ptg.heures_travaillees}h
-                      </td>
-                      <td className="py-2.5 px-3 text-slate-600 max-w-xs truncate" title={ptg.observations}>
-                        {ptg.observations || <span className="text-slate-400 italic">Aucune</span>}
-                      </td>
-                      <td className="py-2.5 px-3 text-slate-500 text-[11px]">
-                        {ptg.saisi_par_nom}
-                      </td>
-                    </tr>
-                  );
-                })}
-
-                {todayPointages.length === 0 && (
-                  <tr>
-                    <td colSpan={7} className="py-8 text-center text-slate-400 text-xs">
-                      Aucun pointage enregistré pour cette date.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <PointageMensuelPanel
+          pointages={pointages}
+          employes={employes}
+          utilisateurs={utilisateurs}
+          chantiers={allChantiers}
+          title="Supervision du Pointage Mensuel & Période Configurable"
+          subtitle="Grille complète du 1er au dernier jour du mois (ou Du / Au) incluant tout le personnel (ouvriers, conducteur, magasinier, métreur) avec week-ends et jours fériés."
+        />
       )}
 
       {/* 7. DÉROGATIONS POST-CLÔTURE DU POINTAGE */}

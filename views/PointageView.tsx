@@ -2,6 +2,8 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
+import { PointageMensuelPanel } from '../components/PointageMensuelPanel';
+import { mergeAllPersonnelWithSiteUsers, getDayTypeInfo } from '../lib/pointageHelpers';
 import { 
   Clock, 
   Calendar, 
@@ -89,6 +91,7 @@ export const PointageView: React.FC = () => {
     currentUser, 
     allChantiers, 
     employes, 
+    utilisateurs,
     pointages, 
     enregistrerPointage,
     demandesDerogation,
@@ -107,8 +110,8 @@ export const PointageView: React.FC = () => {
   // Le conducteur de travaux est STRICTEMENT limité à son chantier assigné
   const conducteurChantierId = currentUser?.chantiers_assignes?.[0] || 'cht-001';
 
-  // Navigation interne pour le RH Central : 'siege' (Pointage Siège) ou 'chantiers' (Consultation Chantiers)
-  const [rhActiveTab, setRhActiveTab] = useState<'siege' | 'chantiers'>('siege');
+  // Navigation interne pour le RH Central : 'siege', 'chantiers', ou 'mensuel' (synthèse du mois / période configurable)
+  const [rhActiveTab, setRhActiveTab] = useState<'siege' | 'chantiers' | 'mensuel'>('siege');
 
   // Sélections de travail
   const [selectedDate, setSelectedDate] = useState<string>(() => new Date().toISOString().split('T')[0]);
@@ -143,19 +146,25 @@ export const PointageView: React.FC = () => {
     return allChantiers.find(c => c.id === activePointageTarget.id);
   }, [allChantiers, activePointageTarget]);
 
+  // Fusionner les employés RH avec les utilisateurs de chantier (Conducteur, Magasinier, Métreur)
+  const mergedPersonnel = useMemo(
+    () => mergeAllPersonnelWithSiteUsers(employes, utilisateurs),
+    [employes, utilisateurs]
+  );
+
   // Liste des employés concernés par le pointage actif
   const targetEmployes = useMemo(() => {
     if (isConducteur) {
-      return employes.filter(e => e.chantier_actuel_id === conducteurChantierId && e.statut === 'ACTIF');
+      return mergedPersonnel.filter(e => e.chantier_actuel_id === conducteurChantierId && e.statut === 'ACTIF');
     }
     if (isRH && rhActiveTab === 'siege') {
-      return employes.filter(e => e.chantier_actuel_id === 'siege' && e.statut === 'ACTIF');
+      return mergedPersonnel.filter(e => e.chantier_actuel_id === 'siege' && e.statut === 'ACTIF');
     }
     if (selectedConsultationChantierId === 'ALL') {
-      return employes.filter(e => e.chantier_actuel_id !== 'siege' && e.statut === 'ACTIF');
+      return mergedPersonnel.filter(e => e.chantier_actuel_id !== 'siege' && e.statut === 'ACTIF');
     }
-    return employes.filter(e => e.chantier_actuel_id === selectedConsultationChantierId && e.statut === 'ACTIF');
-  }, [employes, isConducteur, isRH, rhActiveTab, conducteurChantierId, selectedConsultationChantierId]);
+    return mergedPersonnel.filter(e => e.chantier_actuel_id === selectedConsultationChantierId && e.statut === 'ACTIF');
+  }, [mergedPersonnel, isConducteur, isRH, rhActiveTab, conducteurChantierId, selectedConsultationChantierId]);
 
   // Initialisation des lignes de pointage pour la date et la cible sélectionnées
   useEffect(() => {
@@ -395,6 +404,14 @@ export const PointageView: React.FC = () => {
                 </span>
               )}
             </button>
+            <button
+              onClick={() => setRhActiveTab('mensuel')}
+              className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
+                rhActiveTab === 'mensuel' ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/40' : 'text-slate-300 hover:bg-white/5'
+              }`}
+            >
+              <Calendar className="w-4 h-4" /> Pointage du Mois / Période
+            </button>
           </div>
         )}
       </div>
@@ -460,6 +477,18 @@ export const PointageView: React.FC = () => {
         </div>
       )}
 
+      {/* Vue Mensuelle / Période Configurable (RH) */}
+      {isRH && rhActiveTab === 'mensuel' ? (
+        <PointageMensuelPanel
+          pointages={pointages}
+          employes={employes}
+          utilisateurs={utilisateurs}
+          chantiers={allChantiers}
+          title="Pointage du Mois & Période Configurable (Du / Au)"
+          subtitle="Grille complète du 1er au dernier jour du mois (ou Du / Au) incluant tout le personnel (ouvriers, conducteur, magasinier, métreur) avec week-ends et jours fériés."
+        />
+      ) : (
+        <>
       {/* KPI Cards du Jour */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm text-center">
@@ -492,7 +521,7 @@ export const PointageView: React.FC = () => {
       <div className="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3 text-xs">
           {/* Sélecteur de Date */}
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Calendar className="w-4 h-4 text-indigo-600 shrink-0" />
             <input
               type="date"
@@ -500,6 +529,24 @@ export const PointageView: React.FC = () => {
               onChange={(e) => setSelectedDate(e.target.value)}
               className="px-3 py-1.5 rounded-xl border border-slate-200 font-mono font-bold text-slate-800 bg-slate-50 focus:bg-white"
             />
+            {(() => {
+              const info = getDayTypeInfo(selectedDate);
+              if (info.isHoliday) {
+                return (
+                  <span className="px-2.5 py-1 rounded-lg bg-fuchsia-100 text-fuchsia-900 border border-fuchsia-200 text-[11px] font-bold">
+                    Jour Férié ({info.holidayName}) — Travail & pointage autorisés
+                  </span>
+                );
+              }
+              if (info.isWeekend) {
+                return (
+                  <span className="px-2.5 py-1 rounded-lg bg-slate-200 text-slate-800 border border-slate-300 text-[11px] font-bold">
+                    Week-end (Ven/Sam) — Travail & pointage autorisés
+                  </span>
+                );
+              }
+              return null;
+            })()}
           </div>
 
           {/* Pour le RH en mode consultation : Sélecteur de Chantier */}
@@ -711,6 +758,8 @@ export const PointageView: React.FC = () => {
           </table>
         </div>
       </div>
+        </>
+      )}
 
       {/* MODAL: Demande de Dérogation (Conducteur) */}
       {isDerogationModalOpen && (
