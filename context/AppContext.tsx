@@ -38,6 +38,10 @@ import {
   TransfertInterChantier,
   InventaireMagasin,
   Vehicule,
+  CategorieMateriel,
+  DemandeMateriel,
+  DemandeMaterielHistorique,
+  StatutDemandeMateriel,
   Entretien,
   PieceRemplacable,
   HistoriquePermutationPneu,
@@ -201,6 +205,11 @@ interface AppContextType {
     estimation_budget_dzd?: number;
   }) => { success: boolean; message: string; da?: DemandeAchat };
 
+  validerDemandeAchatChefProjet: (
+    daId: string,
+    decision: 'VALIDER' | 'REFUSER',
+    motif?: string
+  ) => { success: boolean; message: string };
   validerDemandeAchatComptabilite: (
     daId: string,
     decision: 'VALIDER' | 'REFUSER',
@@ -294,6 +303,33 @@ interface AppContextType {
   vehicules: Vehicule[];
   entretiens: Entretien[];
   piecesRemplacables: PieceRemplacable[];
+  demandesMateriel: DemandeMateriel[];
+
+  creerDemandeMateriel: (data: {
+    chantier_id: string;
+    categorie_materiel: CategorieMateriel;
+    designation: string;
+    quantite: number;
+    date_besoin: string;
+    duree_estimee_jours: number;
+    urgence: NiveauUrgence;
+    motif: string;
+  }) => { success: boolean; message: string; demande?: DemandeMateriel };
+  viserDemandeMaterielChefProjet: (
+    demandeId: string,
+    decision: 'VALIDER' | 'REFUSER',
+    motif?: string
+  ) => { success: boolean; message: string };
+  viserDemandeMaterielDG: (
+    demandeId: string,
+    decision: 'VALIDER' | 'REFUSER',
+    motif?: string
+  ) => { success: boolean; message: string };
+  affecterMaterielDemande: (
+    demandeId: string,
+    vehiculeId: string,
+    conducteurNom?: string
+  ) => { success: boolean; message: string };
   
   ajouterVehicule: (data: Omit<Vehicule, 'id' | 'created_at'>) => Vehicule;
   modifierVehicule: (id: string, updates: Partial<Vehicule>) => Vehicule | null;
@@ -356,6 +392,7 @@ interface AppContextType {
   ajouterMetre: (data: Omit<MetreVérification, 'id' | 'statut'>) => MetreVérification;
   validerMetre: (metreId: string, decision: 'VALIDE' | 'REJETE') => void;
   soumettreRapportChantier: (data: Omit<RapportChantier, 'id' | 'statut'>) => RapportChantier;
+  validerRapportChantier: (id: string) => { success: boolean; message: string };
   ajouterControleCTC: (ctc: Omit<ControleCTC, 'id'>) => ControleCTC;
   ajouterPlanBET: (plan: Omit<PlanBET, 'id'>) => PlanBET;
   ajouterSituationTravaux: (sit: Omit<SituationTravaux, 'id'>) => SituationTravaux;
@@ -427,6 +464,23 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [vehicules, setVehicules] = useState<Vehicule[]>([]);
   const [entretiens, setEntretiens] = useState<Entretien[]>([]);
   const [piecesRemplacables, setPiecesRemplacables] = useState<PieceRemplacable[]>([]);
+  const [demandesMateriel, setDemandesMateriel] = useState<DemandeMateriel[]>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem('batiprom_demandes_materiel');
+        if (saved) return JSON.parse(saved);
+      } catch {}
+    }
+    return [];
+  });
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem('batiprom_demandes_materiel', JSON.stringify(demandesMateriel));
+      } catch {}
+    }
+  }, [demandesMateriel]);
 
   // Comptabilité & Fiscalité State
   const [facturesClients, setFacturesClients] = useState<FactureClient[]>([]);
@@ -2112,6 +2166,13 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     const siteCodeShort = targetChantier.code_chantier.split('-')[1] || 'CHT';
     const numeroDa = `DA-2026-${siteCodeShort}-${String(nextIdNum).padStart(4, '0')}`;
 
+    const isFieldIssuer =
+      currentUser?.role_id === 'role-ct' ||
+      currentUser?.role_id === '6232a05d-3700-8c1a-322e-837c79b95f21' ||
+      currentUser?.role_id === 'role-magasinier' ||
+      currentUser?.role_id === '2da437dc-9991-c1fb-90d4-03b657ed3843';
+    const initialDaStatut: StatutDemandeAchat = isFieldIssuer ? 'EN_ATTENTE_CHEF_PROJET' : 'EN_ATTENTE_DIRECTION';
+
     const newDa: DemandeAchat = {
       id: `da-${Date.now()}`,
       numero_da: numeroDa,
@@ -2119,7 +2180,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       chantier_nom: targetChantier.nom_projet,
       demandeur_id: currentUser?.id || 'user-ct',
       demandeur_nom: currentUser ? `${currentUser.prenom} ${currentUser.nom}` : 'Conducteur de Travaux',
-      demandeur_role: currentUser?.role_id === 'role-metreur' ? 'Métreur Vérificateur' : 'Conducteur de Travaux',
+      demandeur_role: currentUser?.poste || (currentUser?.role_id === 'role-metreur' ? 'Métreur Vérificateur' : 'Conducteur de Travaux'),
       date_demande: todayStr,
       designation_produit: data.designation_produit,
       famille_article: data.famille_article,
@@ -2129,17 +2190,19 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       justification: data.justification,
       date_besoin_chantier: data.date_besoin_chantier,
       estimation_budget_dzd: data.estimation_budget_dzd || 0,
-      statut: 'EN_ATTENTE_DIRECTION', // TOUTE DEMANDE DE CHANTIER NÉCESSITE LA VALIDATION PRÉALABLE DU DIRECTEUR
+      statut: initialDaStatut,
       historique_validations: [
         {
           id: `hist-da-${Date.now()}`,
           statut_precedent: 'BROUILLON',
-          nouveau_statut: 'EN_ATTENTE_DIRECTION',
+          nouveau_statut: initialDaStatut,
           auteur_id: currentUser?.id || 'user-ct',
           auteur_nom: currentUser ? `${currentUser.prenom} ${currentUser.nom}` : 'Conducteur de Travaux',
-          auteur_role: currentUser?.role_id === 'role-metreur' ? 'Métreur Vérificateur' : 'Conducteur de Travaux',
+          auteur_role: currentUser?.poste || (currentUser?.role_id === 'role-metreur' ? 'Métreur Vérificateur' : 'Conducteur de Travaux'),
           date: nowIso,
-          commentaire: `Émission de la demande d'achat terrain. En attente d'arbitrage de la Direction Générale. Justification: "${data.justification}". Niveau d'urgence: ${data.niveau_urgence}.`
+          commentaire: isFieldIssuer
+            ? `Émission de la demande d'achat terrain. En attente du visa du Chef de Projet. Justification: "${data.justification}". Niveau d'urgence: ${data.niveau_urgence}.`
+            : `Émission de la demande d'achat. En attente d'arbitrage de la Direction Générale. Justification: "${data.justification}". Niveau d'urgence: ${data.niveau_urgence}.`
         }
       ],
       created_at: nowIso,
@@ -2178,6 +2241,61 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       success: true,
       message: `Demande d'achat ${numeroDa} émise avec succès. Notifiée au Directeur Général pour validation souveraine, et aux services Comptabilité & Approvisionnements pour information.`,
       da: newDa
+    };
+  };
+
+  const validerDemandeAchatChefProjet = (
+    daId: string,
+    decision: 'VALIDER' | 'REFUSER',
+    motif?: string
+  ): { success: boolean; message: string } => {
+    const da = demandesAchat.find(d => d.id === daId);
+    if (!da) {
+      return { success: false, message: 'Demande d’achat introuvable.' };
+    }
+    const isChefOrAdmin =
+      isUserAdmin(currentUser) ||
+      currentUser?.role_id === 'role-chef-projet' ||
+      currentUser?.role_id === 'c4e8f1a2-7b3d-4c9e-8f1a-2b3c4d5e6f70';
+    if (!isChefOrAdmin) {
+      return {
+        success: false,
+        message: 'Seul le Chef de Projet (ou l’Administrateur) peut viser cette demande d’achat chantier.'
+      };
+    }
+    const nowIso = new Date().toISOString();
+    const nouveauStatut: StatutDemandeAchat = decision === 'VALIDER' ? 'EN_ATTENTE_DIRECTION' : 'REFUSEE';
+    const newHist: DemandeAchatValidationHistorique = {
+      id: `hist-da-cp-${Date.now()}`,
+      statut_precedent: da.statut,
+      nouveau_statut: nouveauStatut,
+      auteur_id: currentUser?.id || 'user-chef-projet',
+      auteur_nom: currentUser ? `${currentUser.prenom} ${currentUser.nom}` : 'Chef de Projet',
+      auteur_role: 'Chef de Projet',
+      date: nowIso,
+      commentaire: decision === 'VALIDER'
+        ? (motif || 'Cohérence technique chantier validée par le Chef de Projet. Transmise au Siège.')
+        : (motif || 'Refusée par le Chef de Projet.')
+    };
+    setDemandesAchat(prev => prev.map(d => d.id === daId ? {
+      ...d,
+      statut: nouveauStatut,
+      historique_validations: [...d.historique_validations, newHist],
+      updated_at: nowIso
+    } : d));
+    logOperation(
+      'VALIDATION_FINANCIERE',
+      'APPROVISIONNEMENTS',
+      'appro_demandes_achat',
+      daId,
+      `Visa Chef de Projet (${decision}) sur DA ${da.numero_da} (${da.chantier_nom}).`,
+      da.chantier_id
+    );
+    return {
+      success: true,
+      message: decision === 'VALIDER'
+        ? `DA ${da.numero_da} visée par le Chef de Projet et transmise au Siège.`
+        : `DA ${da.numero_da} refusée par le Chef de Projet.`
     };
   };
 
@@ -3299,6 +3417,241 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     return updated;
   };
 
+  const creerDemandeMateriel = (data: {
+    chantier_id: string;
+    categorie_materiel: CategorieMateriel;
+    designation: string;
+    quantite: number;
+    date_besoin: string;
+    duree_estimee_jours: number;
+    urgence: NiveauUrgence;
+    motif: string;
+  }): { success: boolean; message: string; demande?: DemandeMateriel } => {
+    const targetChantier = allChantiers.find(c => c.id === data.chantier_id);
+    if (!targetChantier) {
+      return { success: false, message: 'Chantier introuvable.' };
+    }
+    const nowIso = new Date().toISOString();
+    const isChefOrAdmin =
+      isUserAdmin(currentUser) ||
+      currentUser?.role_id === 'role-chef-projet' ||
+      currentUser?.role_id === 'c4e8f1a2-7b3d-4c9e-8f1a-2b3c4d5e6f70';
+    const initialStatut: StatutDemandeMateriel = isChefOrAdmin ? 'EN_ATTENTE_DG' : 'EN_ATTENTE_CHEF_PROJET';
+    const siteCodeShort = targetChantier.code_chantier.split('-')[1] || 'CHT';
+    const numeroDemande = `DM-${new Date().getFullYear()}-${siteCodeShort}-${String(demandesMateriel.length + 1).padStart(4, '0')}`;
+
+    const newDemande: DemandeMateriel = {
+      id: `dm-${Date.now()}`,
+      numero_demande: numeroDemande,
+      chantier_id: data.chantier_id,
+      chantier_nom: targetChantier.nom_projet,
+      demandeur_id: currentUser?.id || 'user-ct',
+      demandeur_nom: currentUser ? `${currentUser.prenom} ${currentUser.nom}` : 'Conducteur de Travaux',
+      demandeur_role: currentUser?.poste || 'Conducteur de Travaux',
+      categorie_materiel: data.categorie_materiel,
+      designation: data.designation,
+      quantite: data.quantite || 1,
+      date_besoin: data.date_besoin,
+      duree_estimee_jours: data.duree_estimee_jours || 15,
+      urgence: data.urgence,
+      motif: data.motif,
+      statut: initialStatut,
+      historique_validations: [
+        {
+          id: `hist-dm-${Date.now()}`,
+          statut_precedent: 'NOUVEAU',
+          nouveau_statut: initialStatut,
+          auteur_id: currentUser?.id || 'user-ct',
+          auteur_nom: currentUser ? `${currentUser.prenom} ${currentUser.nom}` : 'Conducteur de Travaux',
+          auteur_role: currentUser?.poste || 'Conducteur de Travaux',
+          date: nowIso,
+          commentaire: isChefOrAdmin
+            ? `Demande de matériel émise. En attente du visa du Directeur Général.`
+            : `Demande de matériel émise sur chantier. En attente du visa du Chef de Projet.`
+        }
+      ],
+      created_at: nowIso,
+      updated_at: nowIso
+    };
+
+    setDemandesMateriel(prev => [newDemande, ...prev]);
+
+    notifierDemandeChantier({
+      titre: `Demande Matériel : ${numeroDemande} - ${data.designation}`,
+      message: `Le chantier "${targetChantier.nom_projet}" demande ${data.quantite} × "${data.designation}" (${data.duree_estimee_jours} j). Motif : "${data.motif}".`,
+      module: 'MATERIEL',
+      chantierId: data.chantier_id,
+      chantierNom: targetChantier.nom_projet,
+      entiteType: 'MATERIEL',
+      entiteId: newDemande.id,
+      lienAction: '/materiel',
+      priorite: data.urgence === 'CRITIQUE_ARRET_CHANTIER' ? 'URGENTE' : data.urgence === 'URGENT' ? 'HAUTE' : 'NORMALE',
+      servicesCentraux: [
+        { id: 'user-materiel', role: 'RESPONSABLE_MATERIEL', nom: 'Service Parc Matériel & Engins' }
+      ]
+    });
+
+    logOperation('CREATION', 'MATERIEL', 'demandes_materiel', newDemande.id, `Création demande matériel ${numeroDemande} (${data.designation}) pour ${targetChantier.nom_projet}`, data.chantier_id);
+    return {
+      success: true,
+      message: isChefOrAdmin
+        ? `Demande matériel ${numeroDemande} transmise au Directeur Général pour visa.`
+        : `Demande matériel ${numeroDemande} transmise au Chef de Projet pour visa.`,
+      demande: newDemande
+    };
+  };
+
+  const viserDemandeMaterielChefProjet = (
+    demandeId: string,
+    decision: 'VALIDER' | 'REFUSER',
+    motif?: string
+  ): { success: boolean; message: string } => {
+    const dm = demandesMateriel.find(d => d.id === demandeId);
+    if (!dm) return { success: false, message: 'Demande de matériel introuvable.' };
+
+    const isChefOrAdmin =
+      isUserAdmin(currentUser) ||
+      currentUser?.role_id === 'role-chef-projet' ||
+      currentUser?.role_id === 'c4e8f1a2-7b3d-4c9e-8f1a-2b3c4d5e6f70';
+    if (!isChefOrAdmin) {
+      return { success: false, message: 'Seul le Chef de Projet peut viser cette demande à cette étape.' };
+    }
+
+    const nowIso = new Date().toISOString();
+    const nouveauStatut: StatutDemandeMateriel = decision === 'VALIDER' ? 'EN_ATTENTE_DG' : 'REFUSEE';
+    const histEntry: DemandeMaterielHistorique = {
+      id: `hist-dm-cp-${Date.now()}`,
+      statut_precedent: dm.statut,
+      nouveau_statut: nouveauStatut,
+      auteur_id: currentUser?.id || 'user-chef-projet',
+      auteur_nom: currentUser ? `${currentUser.prenom} ${currentUser.nom}` : 'Chef de Projet',
+      auteur_role: 'Chef de Projet',
+      date: nowIso,
+      commentaire: decision === 'VALIDER'
+        ? (motif || 'Besoin confirmé par le Chef de Projet. Transmis au Directeur Général pour visa.')
+        : (motif || 'Demande refusée par le Chef de Projet.')
+    };
+
+    setDemandesMateriel(prev => prev.map(d => d.id === demandeId ? {
+      ...d,
+      statut: nouveauStatut,
+      historique_validations: [...d.historique_validations, histEntry],
+      updated_at: nowIso
+    } : d));
+
+    logOperation('APPROBATION_TECHNIQUE', 'MATERIEL', 'demandes_materiel', demandeId, `Visa Chef de Projet (${decision}) sur ${dm.numero_demande}`, dm.chantier_id);
+    return {
+      success: true,
+      message: decision === 'VALIDER'
+        ? `Demande ${dm.numero_demande} visée par le Chef de Projet et transmise au Directeur Général.`
+        : `Demande ${dm.numero_demande} refusée.`
+    };
+  };
+
+  const viserDemandeMaterielDG = (
+    demandeId: string,
+    decision: 'VALIDER' | 'REFUSER',
+    motif?: string
+  ): { success: boolean; message: string } => {
+    const dm = demandesMateriel.find(d => d.id === demandeId);
+    if (!dm) return { success: false, message: 'Demande de matériel introuvable.' };
+
+    if (!isUserAdmin(currentUser)) {
+      return { success: false, message: 'Seul le Directeur Général / Gérant peut apposer le visa Direction.' };
+    }
+
+    const nowIso = new Date().toISOString();
+    const nouveauStatut: StatutDemandeMateriel = decision === 'VALIDER' ? 'APPROUVEE_DG' : 'REFUSEE';
+    const histEntry: DemandeMaterielHistorique = {
+      id: `hist-dm-dg-${Date.now()}`,
+      statut_precedent: dm.statut,
+      nouveau_statut: nouveauStatut,
+      auteur_id: currentUser?.id || 'user-gerant',
+      auteur_nom: currentUser ? `${currentUser.prenom} ${currentUser.nom}` : 'Directeur Général',
+      auteur_role: 'Directeur Général / Gérant',
+      date: nowIso,
+      commentaire: decision === 'VALIDER'
+        ? (motif || 'Visa Directeur Général accordé. Le Service Matériel peut procéder à la mise à disposition / transfert.')
+        : (motif || 'Demande refusée par la Direction Générale.')
+    };
+
+    setDemandesMateriel(prev => prev.map(d => d.id === demandeId ? {
+      ...d,
+      statut: nouveauStatut,
+      historique_validations: [...d.historique_validations, histEntry],
+      updated_at: nowIso
+    } : d));
+
+    logOperation('VALIDATION_FINANCIERE', 'MATERIEL', 'demandes_materiel', demandeId, `Visa DG (${decision}) sur ${dm.numero_demande}`, dm.chantier_id);
+    return {
+      success: true,
+      message: decision === 'VALIDER'
+        ? `Demande ${dm.numero_demande} visée par la Direction Générale. Transmise au Service Matériel.`
+        : `Demande ${dm.numero_demande} refusée par la Direction Générale.`
+    };
+  };
+
+  const affecterMaterielDemande = (
+    demandeId: string,
+    vehiculeId: string,
+    conducteurNom?: string
+  ): { success: boolean; message: string } => {
+    const dm = demandesMateriel.find(d => d.id === demandeId);
+    if (!dm) return { success: false, message: 'Demande de matériel introuvable.' };
+    const veh = vehicules.find(v => v.id === vehiculeId);
+    if (!veh) return { success: false, message: 'Engin / véhicule introuvable dans le parc.' };
+
+    const isMaterielOrAdmin =
+      isUserAdmin(currentUser) ||
+      currentUser?.role_id === 'role-materiel' ||
+      currentUser?.role_id === 'd68d9128-6c26-32f0-9b85-b75e7490db56';
+    if (!isMaterielOrAdmin) {
+      return { success: false, message: 'Seul le Service Matériel (ou Administrateur) peut affecter ou transférer un engin.' };
+    }
+
+    const sourceChantier = allChantiers.find(c => c.id === veh.chantier_id);
+    const sourceNom = sourceChantier ? sourceChantier.nom_projet : 'Parc Central / Dépôt';
+    const vehLabel = `${veh.num_interne} - ${veh.marque} ${veh.modele}`;
+
+    affecterVehiculeChantier(
+      vehiculeId,
+      dm.chantier_id,
+      dm.chantier_nom,
+      conducteurNom || veh.conducteur_nom || 'Opérateur chantier',
+      `Mise à disposition suite à demande ${dm.numero_demande} (depuis ${sourceNom})`,
+      `BT-${dm.numero_demande}`
+    );
+
+    const nowIso = new Date().toISOString();
+    const histEntry: DemandeMaterielHistorique = {
+      id: `hist-dm-mat-${Date.now()}`,
+      statut_precedent: dm.statut,
+      nouveau_statut: 'MISE_A_DISPOSITION',
+      auteur_id: currentUser?.id || 'user-materiel',
+      auteur_nom: currentUser ? `${currentUser.prenom} ${currentUser.nom}` : 'Responsable Matériel',
+      auteur_role: 'Service Parc Matériel',
+      date: nowIso,
+      commentaire: `Engin ${vehLabel} mis à disposition / transféré depuis "${sourceNom}" vers "${dm.chantier_nom}".`
+    };
+
+    setDemandesMateriel(prev => prev.map(d => d.id === demandeId ? {
+      ...d,
+      statut: 'MISE_A_DISPOSITION',
+      vehicule_affecte_id: veh.id,
+      vehicule_affecte_label: vehLabel,
+      chantier_source_id: veh.chantier_id,
+      chantier_source_nom: sourceNom,
+      historique_validations: [...d.historique_validations, histEntry],
+      updated_at: nowIso
+    } : d));
+
+    logOperation('TRANSFERT_MATERIEL', 'MATERIEL', 'demandes_materiel', demandeId, `Mise à disposition ${vehLabel} -> ${dm.chantier_nom} (${dm.numero_demande})`, dm.chantier_id);
+    return {
+      success: true,
+      message: `${vehLabel} mis à disposition / transféré vers ${dm.chantier_nom}.`
+    };
+  };
+
   const mettreAJourCompteur = (
     vehiculeId: string, 
     nouveauKm?: number, 
@@ -4265,6 +4618,14 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     return newCtc;
   };
 
+  const validerRapportChantier = (id: string): { success: boolean; message: string } => {
+    const rap = rapportsChantier.find(r => r.id === id);
+    if (!rap) return { success: false, message: 'Rapport introuvable.' };
+    setRapportsChantier(prev => prev.map(r => r.id === id ? { ...r, statut: 'VALIDE' as const } : r));
+    logOperation('APPROBATION_TECHNIQUE', 'TECHNIQUE', 'rapports_chantier', id, `Validation du journal de chantier (${rap.type} du ${rap.date_rapport})`, rap.chantier_id);
+    return { success: true, message: `Journal de chantier du ${rap.date_rapport} validé.` };
+  };
+
   const ajouterPlanBET = (plan: Omit<PlanBET, 'id'>): PlanBET => {
     const newPlan: PlanBET = {
       ...plan,
@@ -4400,6 +4761,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         receptionsChantier,
         facturesFournisseurs,
         creerDemandeAchat,
+        validerDemandeAchatChefProjet,
         validerDemandeAchatComptabilite,
         enregistrerOffresFournisseurs,
         choisirOffreRetenue,
@@ -4427,6 +4789,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         vehicules,
         entretiens,
         piecesRemplacables,
+        demandesMateriel,
+        creerDemandeMateriel,
+        viserDemandeMaterielChefProjet,
+        viserDemandeMaterielDG,
+        affecterMaterielDemande,
         ajouterVehicule,
         modifierVehicule,
         supprimerVehicule,
@@ -4485,6 +4852,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         ajouterMetre,
         validerMetre,
         soumettreRapportChantier,
+        validerRapportChantier,
         ajouterControleCTC,
         ajouterPlanBET,
         ajouterSituationTravaux,

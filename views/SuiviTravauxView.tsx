@@ -62,6 +62,7 @@ export const SuiviTravauxView: React.FC = () => {
     vehicules,
     currentUser,
     soumettreRapportChantier,
+    validerRapportChantier,
     ajouterControleCTC,
     validerMetre,
     setActiveNav,
@@ -577,6 +578,20 @@ export const SuiviTravauxView: React.FC = () => {
             accentColor="orange"
             allowChantierFilter={selectedChantierId === 'ALL'}
             onNewRapport={() => setIsNewRapportModalOpen(true)}
+            onValidateRapport={
+              (currentUser?.role_id === 'role-chef-projet' ||
+                currentUser?.role_id === 'c4e8f1a2-7b3d-4c9e-8f1a-2b3c4d5e6f70' ||
+                currentUser?.role_id === 'role-tech' ||
+                currentUser?.role_id === '985e2ed0-5886-d4f7-c123-669cf03a7b62' ||
+                currentUser?.role_id === 'role-admin' ||
+                currentUser?.role_id === 'e1765d0a-e4f1-6f94-9f3c-d757a576d60e' ||
+                currentUser?.role_id === 'role-gerant' ||
+                currentUser?.role_id === '7c9e6679-7425-40de-944b-e07fc1f90ae7')
+                ? (id) => {
+                    validerRapportChantier(id);
+                  }
+                : undefined
+            }
           />
         )}
 

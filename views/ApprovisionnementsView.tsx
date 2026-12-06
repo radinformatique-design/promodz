@@ -97,6 +97,7 @@ export const ApprovisionnementsView: React.FC = () => {
     facturesFournisseurs,
     articlesStock,
     creerDemandeAchat,
+    validerDemandeAchatChefProjet,
     validerDemandeAchatComptabilite,
     enregistrerOffresFournisseurs,
     choisirOffreRetenue,
@@ -216,13 +217,15 @@ export const ApprovisionnementsView: React.FC = () => {
   const [actionFeedback, setActionFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   // Rôles utilisateurs
+  const isChefProjet =
+    currentUser?.role_id === 'role-chef-projet' ||
+    currentUser?.role_id === 'c4e8f1a2-7b3d-4c9e-8f1a-2b3c4d5e6f70' ||
+    (currentUser?.poste?.toLowerCase().includes('chef de projet') ?? false);
   const isConducteur = 
     currentUser?.role_id === 'role-ct' || 
     currentUser?.role_id === '6232a05d-3700-8c1a-322e-837c79b95f21' || 
-    currentUser?.role_id === 'role-chef-projet' ||
-    currentUser?.role_id === 'c4e8f1a2-7b3d-4c9e-8f1a-2b3c4d5e6f70' ||
-    (currentUser?.poste?.toLowerCase().includes('conducteur') ?? false) ||
-    (currentUser?.poste?.toLowerCase().includes('chef de projet') ?? false);
+    isChefProjet ||
+    (currentUser?.poste?.toLowerCase().includes('conducteur') ?? false);
   const isCompta = currentUser?.role_id === 'role-compta' || currentUser?.role_id === '86a07c80-912a-40cb-225a-5c36f3544552';
   const isAppro = currentUser?.role_id === 'role-appro' || currentUser?.role_id === '4e1c39b0-5a34-d50e-d553-7b7559949d36';
   const isMagasinier = currentUser?.role_id === 'role-magasinier' || currentUser?.role_id === '2da437dc-9991-c1fb-90d4-03b657ed3843';
@@ -516,6 +519,8 @@ export const ApprovisionnementsView: React.FC = () => {
     switch (statut) {
       case 'BROUILLON':
         return <span className="px-2.5 py-1 text-xs font-semibold rounded-md bg-slate-100 text-slate-700 border border-slate-300">Brouillon</span>;
+      case 'EN_ATTENTE_CHEF_PROJET':
+        return <span className="px-2.5 py-1 text-xs font-bold rounded-md bg-indigo-50 text-indigo-900 border border-indigo-300 flex items-center gap-1"><Clock className="w-3.5 h-3.5 text-indigo-600" /> En attente Chef de Projet</span>;
       case 'EN_ATTENTE_DIRECTION':
         return <span className="px-2.5 py-1 text-xs font-bold rounded-md bg-purple-50 text-purple-900 border border-purple-300 flex items-center gap-1"><Shield className="w-3.5 h-3.5 text-purple-600" /> En attente validation Direction</span>;
       case 'EN_ATTENTE_COMPTABILITE':
@@ -923,6 +928,32 @@ export const ApprovisionnementsView: React.FC = () => {
                         </button>
 
                         {/* Action selon étape et rôle */}
+                        {da.statut === 'EN_ATTENTE_CHEF_PROJET' && (isChefProjet || isAdmin) && (
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              onClick={() => {
+                                const res = validerDemandeAchatChefProjet(da.id, 'VALIDER');
+                                setActionFeedback({ type: res.success ? 'success' : 'error', message: res.message });
+                                setTimeout(() => setActionFeedback(null), 4000);
+                              }}
+                              className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs flex items-center gap-1 shadow-sm"
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                              Viser (Chef de Projet)
+                            </button>
+                            <button
+                              onClick={() => {
+                                const res = validerDemandeAchatChefProjet(da.id, 'REFUSER', 'Refusée par le Chef de Projet');
+                                setActionFeedback({ type: res.success ? 'success' : 'error', message: res.message });
+                                setTimeout(() => setActionFeedback(null), 4000);
+                              }}
+                              className="px-2.5 py-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 font-bold text-xs"
+                            >
+                              Refuser
+                            </button>
+                          </div>
+                        )}
+
                         {da.statut === 'EN_ATTENTE_COMPTABILITE' && (isCompta || isAdmin) && (
                           <button
                             onClick={() => {
@@ -999,6 +1030,7 @@ export const ApprovisionnementsView: React.FC = () => {
                 className="text-xs rounded-lg border-slate-300 bg-white py-1.5 px-2.5 focus:ring-indigo-500 focus:outline-none"
               >
                 <option value="ALL">Tous les statuts ({demandesAchat.length})</option>
+                <option value="EN_ATTENTE_CHEF_PROJET">En attente Chef de Projet</option>
                 <option value="EN_ATTENTE_DIRECTION">En attente validation Direction</option>
                 <option value="EN_ATTENTE_COMPTABILITE">En attente compta</option>
                 <option value="VALIDEE">Validée compta</option>
@@ -1087,6 +1119,20 @@ export const ApprovisionnementsView: React.FC = () => {
                           >
                             <History className="w-3.5 h-3.5" />
                           </button>
+
+                          {/* Visa Chef de Projet */}
+                          {da.statut === 'EN_ATTENTE_CHEF_PROJET' && (isChefProjet || isAdmin) && (
+                            <button
+                              onClick={() => {
+                                const res = validerDemandeAchatChefProjet(da.id, 'VALIDER');
+                                setActionFeedback({ type: res.success ? 'success' : 'error', message: res.message });
+                                setTimeout(() => setActionFeedback(null), 4000);
+                              }}
+                              className="px-2.5 py-1 rounded bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs"
+                            >
+                              Viser CP
+                            </button>
+                          )}
 
                           {/* Contrôle Compta */}
                           {da.statut === 'EN_ATTENTE_COMPTABILITE' && (isCompta || isAdmin) && (
