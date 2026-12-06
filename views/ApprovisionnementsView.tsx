@@ -219,7 +219,10 @@ export const ApprovisionnementsView: React.FC = () => {
   const isConducteur = 
     currentUser?.role_id === 'role-ct' || 
     currentUser?.role_id === '6232a05d-3700-8c1a-322e-837c79b95f21' || 
-    (currentUser?.poste?.toLowerCase().includes('conducteur') ?? false);
+    currentUser?.role_id === 'role-chef-projet' ||
+    currentUser?.role_id === 'c4e8f1a2-7b3d-4c9e-8f1a-2b3c4d5e6f70' ||
+    (currentUser?.poste?.toLowerCase().includes('conducteur') ?? false) ||
+    (currentUser?.poste?.toLowerCase().includes('chef de projet') ?? false);
   const isCompta = currentUser?.role_id === 'role-compta' || currentUser?.role_id === '86a07c80-912a-40cb-225a-5c36f3544552';
   const isAppro = currentUser?.role_id === 'role-appro' || currentUser?.role_id === '4e1c39b0-5a34-d50e-d553-7b7559949d36';
   const isMagasinier = currentUser?.role_id === 'role-magasinier' || currentUser?.role_id === '2da437dc-9991-c1fb-90d4-03b657ed3843';

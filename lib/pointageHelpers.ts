@@ -138,13 +138,15 @@ export function mergeAllPersonnelWithSiteUsers(
         }
       } else {
         const isMagasinier = posteLower.includes('magasinier');
-        matriculePrefix = posteLower.includes('conducteur')
-          ? 'CT'
-          : posteLower.includes('métreur') || posteLower.includes('metreur')
-            ? 'MET'
-            : isMagasinier
-              ? 'MAG'
-              : 'ENC';
+        matriculePrefix = posteLower.includes('chef de projet') || posteLower.includes('chef projet')
+          ? 'CP'
+          : posteLower.includes('conducteur')
+            ? 'CT'
+            : posteLower.includes('métreur') || posteLower.includes('metreur')
+              ? 'MET'
+              : isMagasinier
+                ? 'MAG'
+                : 'ENC';
         categorie = isMagasinier ? 'CADRE_ADMINISTRATIF' : 'INGENIEUR';
       }
 

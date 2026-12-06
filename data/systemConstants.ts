@@ -63,6 +63,7 @@ export const ROLE_CODE_TO_UUID: Record<string, string> = {
   RESPONSABLE_MATERIEL: 'd68d9128-6c26-32f0-9b85-b75e7490db56',
   RESPONSABLE_COMMERCIAL: '6b7e72e0-6c02-00c3-15c7-810cdb758f5d',
   RESPONSABLE_APPROVISIONNEMENTS: '4e1c39b0-5a34-d50e-d553-7b7559949d36',
+  CHEF_PROJET: 'c4e8f1a2-7b3d-4c9e-8f1a-2b3c4d5e6f70',
   CONDUCTEUR_TRAVAUX: '6232a05d-3700-8c1a-322e-837c79b95f21',
   METREUR_VERIFICATEUR: 'ed23deee-c671-67bf-6d71-ab7f2129c34d',
   MAGASINIER: '2da437dc-9991-c1fb-90d4-03b657ed3843'
@@ -78,6 +79,7 @@ export const SLUG_TO_UUID: Record<string, string> = {
   'role-materiel': 'd68d9128-6c26-32f0-9b85-b75e7490db56',
   'role-commercial': '6b7e72e0-6c02-00c3-15c7-810cdb758f5d',
   'role-appro': '4e1c39b0-5a34-d50e-d553-7b7559949d36',
+  'role-chef-projet': 'c4e8f1a2-7b3d-4c9e-8f1a-2b3c4d5e6f70',
   'role-ct': '6232a05d-3700-8c1a-322e-837c79b95f21',
   'role-metreur': 'ed23deee-c671-67bf-6d71-ab7f2129c34d',
   'role-magasinier': '2da437dc-9991-c1fb-90d4-03b657ed3843'
@@ -186,6 +188,15 @@ export const SYSTEM_ROLES: Role[] = [
     created_at: '2026-01-01T08:00:00Z'
   },
   // B. Utilisateurs Chantiers
+  {
+    id: 'c4e8f1a2-7b3d-4c9e-8f1a-2b3c4d5e6f70',
+    code: 'CHEF_PROJET',
+    libelle: 'Chef de Projet (Chantier)',
+    description: 'Supervision globale de son projet : coordination des conducteurs de travaux, métreur, magasinier, pointages et approvisionnements.',
+    is_system: true,
+    niveau_hierarchique: 2,
+    created_at: '2026-01-01T08:00:00Z'
+  },
   {
     id: '6232a05d-3700-8c1a-322e-837c79b95f21',
     code: 'CONDUCTEUR_TRAVAUX',
@@ -333,6 +344,29 @@ const BASE_SYSTEM_ROLE_PERMISSIONS: RolePermission[] = [
   { role_id: 'role-appro', permission_id: 'perm-documents-consulter' },
   { role_id: 'role-appro', permission_id: 'perm-notifications-consulter' },
 
+  // 8bis. CHEF DE PROJET (Chantier - Supervision complète du projet assigné)
+  { role_id: 'role-chef-projet', permission_id: 'perm-dashboard-consulter' },
+  { role_id: 'role-chef-projet', permission_id: 'perm-chantiers-consulter' },
+  { role_id: 'role-chef-projet', permission_id: 'perm-chantiers-modifier' },
+  { role_id: 'role-chef-projet', permission_id: 'perm-technique-consulter' },
+  { role_id: 'role-chef-projet', permission_id: 'perm-technique-ajouter' },
+  { role_id: 'role-chef-projet', permission_id: 'perm-technique-modifier' },
+  { role_id: 'role-chef-projet', permission_id: 'perm-technique-valider' },
+  { role_id: 'role-chef-projet', permission_id: 'perm-pointage-consulter' },
+  { role_id: 'role-chef-projet', permission_id: 'perm-pointage-ajouter' },
+  { role_id: 'role-chef-projet', permission_id: 'perm-pointage-modifier' },
+  { role_id: 'role-chef-projet', permission_id: 'perm-pointage-valider' },
+  { role_id: 'role-chef-projet', permission_id: 'perm-pointage-exporter' },
+  { role_id: 'role-chef-projet', permission_id: 'perm-approvisionnements-consulter' },
+  { role_id: 'role-chef-projet', permission_id: 'perm-approvisionnements-ajouter' },
+  { role_id: 'role-chef-projet', permission_id: 'perm-approvisionnements-valider' },
+  { role_id: 'role-chef-projet', permission_id: 'perm-magasin-consulter' },
+  { role_id: 'role-chef-projet', permission_id: 'perm-materiel-consulter' },
+  { role_id: 'role-chef-projet', permission_id: 'perm-documents-consulter' },
+  { role_id: 'role-chef-projet', permission_id: 'perm-documents-ajouter' },
+  { role_id: 'role-chef-projet', permission_id: 'perm-documents-exporter' },
+  { role_id: 'role-chef-projet', permission_id: 'perm-notifications-consulter' },
+
   // 9. CONDUCTEUR DE TRAVAUX (Chantier)
   { role_id: 'role-ct', permission_id: 'perm-dashboard-consulter' },
   { role_id: 'role-ct', permission_id: 'perm-chantiers-consulter' },
@@ -369,7 +403,7 @@ const BASE_SYSTEM_ROLE_PERMISSIONS: RolePermission[] = [
   { role_id: 'role-magasinier', permission_id: 'perm-notifications-consulter' },
 
   // 12. MESSAGERIE (Accessible à tous les collaborateurs opérationnels et centraux)
-  ...['role-rh', 'role-juridique', 'role-compta', 'role-tech', 'role-materiel', 'role-commercial', 'role-appro', 'role-ct', 'role-metreur', 'role-magasinier'].flatMap(roleId => [
+  ...['role-rh', 'role-juridique', 'role-compta', 'role-tech', 'role-materiel', 'role-commercial', 'role-appro', 'role-chef-projet', 'role-ct', 'role-metreur', 'role-magasinier'].flatMap(roleId => [
     { role_id: roleId, permission_id: 'perm-messagerie-consulter' },
     { role_id: roleId, permission_id: 'perm-messagerie-ajouter' }
   ])

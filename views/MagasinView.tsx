@@ -112,7 +112,7 @@ export const MagasinView: React.FC = () => {
 
   // Rôles
   const isMagasinier = currentUser?.role_id === 'role-magasinier' || currentUser?.role_id === '2da437dc-9991-c1fb-90d4-03b657ed3843';
-  const isConducteur = currentUser?.role_id === 'role-ct' || currentUser?.role_id === 'role-metreur' || currentUser?.role_id === '6232a05d-3700-8c1a-322e-837c79b95f21' || currentUser?.role_id === 'ed23deee-c671-67bf-6d71-ab7f2129c34d';
+  const isConducteur = currentUser?.role_id === 'role-ct' || currentUser?.role_id === 'role-metreur' || currentUser?.role_id === 'role-chef-projet' || currentUser?.role_id === '6232a05d-3700-8c1a-322e-837c79b95f21' || currentUser?.role_id === 'ed23deee-c671-67bf-6d71-ab7f2129c34d' || currentUser?.role_id === 'c4e8f1a2-7b3d-4c9e-8f1a-2b3c4d5e6f70';
   const isAdmin = currentUser?.role_id === 'role-admin' || currentUser?.role_id === 'e1765d0a-e4f1-6f94-9f3c-d757a576d60e' || currentUser?.poste?.includes('Admin');
 
   // Chantiers autorisés

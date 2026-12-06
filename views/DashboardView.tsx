@@ -44,6 +44,7 @@ type CanonicalRole =
   | 'role-materiel'
   | 'role-commercial'
   | 'role-appro'
+  | 'role-chef-projet'
   | 'role-ct'
   | 'role-metreur'
   | 'role-magasinier';
@@ -61,6 +62,7 @@ function resolveCanonicalRole(roleId?: string, poste?: string): CanonicalRole {
     'role-materiel',
     'role-commercial',
     'role-appro',
+    'role-chef-projet',
     'role-ct',
     'role-metreur',
     'role-magasinier'
@@ -78,6 +80,7 @@ function resolveCanonicalRole(roleId?: string, poste?: string): CanonicalRole {
   if (p.includes('matériel') || p.includes('materiel')) return 'role-materiel';
   if (p.includes('commercial') || p.includes('vefa') || p.includes('vente')) return 'role-commercial';
   if (p.includes('appro') || p.includes('achat')) return 'role-appro';
+  if (p.includes('chef de projet') || p.includes('chef projet')) return 'role-chef-projet';
   if (p.includes('conducteur')) return 'role-ct';
   if (p.includes('métreur') || p.includes('metreur')) return 'role-metreur';
   if (p.includes('magasinier')) return 'role-magasinier';
@@ -151,6 +154,7 @@ export const DashboardView: React.FC = () => {
       'role-materiel': ['MATERIEL'],
       'role-commercial': ['COMMERCIAL'],
       'role-appro': ['APPROVISIONNEMENTS', 'MAGASIN'],
+      'role-chef-projet': ['TECHNIQUE', 'CHANTIERS', 'MAGASIN', 'APPROVISIONNEMENTS', 'POINTAGE', 'MATERIEL', 'DOCUMENTS'],
       'role-ct': ['TECHNIQUE', 'CHANTIERS', 'MAGASIN', 'APPROVISIONNEMENTS', 'POINTAGE'],
       'role-metreur': ['TECHNIQUE', 'METRES', 'CHANTIERS'],
       'role-magasinier': ['MAGASIN', 'APPROVISIONNEMENTS']
@@ -222,6 +226,7 @@ export const DashboardView: React.FC = () => {
     'role-materiel': { nav: 'materiel', label: 'Ouvrir Parc Matériel' },
     'role-commercial': { nav: 'commercial', label: 'Ouvrir Commercial & VEFA' },
     'role-appro': { nav: 'approvisionnements', label: 'Ouvrir Approvisionnements' },
+    'role-chef-projet': { nav: 'suivi-travaux', label: 'Superviser Mon Projet' },
     'role-ct': { nav: 'suivi-travaux', label: 'Ouvrir Suivi des Travaux' },
     'role-metreur': { nav: 'metres', label: 'Ouvrir Métrés & Situations' },
     'role-magasinier': { nav: 'magasin', label: 'Ouvrir Magasin & Stocks' }
@@ -676,8 +681,8 @@ export const DashboardView: React.FC = () => {
         </div>
       )}
 
-      {/* 9. CONDUCTEUR DE TRAVAUX (CHANTIER) DASHBOARD */}
-      {roleSlug === 'role-ct' && (
+      {/* 9. CHEF DE PROJET / CONDUCTEUR DE TRAVAUX (CHANTIER) DASHBOARD */}
+      {(roleSlug === 'role-ct' || roleSlug === 'role-chef-projet') && (
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs">
             <div className="flex items-center justify-between text-slate-500 mb-2">

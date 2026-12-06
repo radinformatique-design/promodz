@@ -55,6 +55,7 @@ const ROLES = [
   { id: toUUID('role-materiel'), code: 'RESPONSABLE_MATERIEL', libelle: 'Responsable Matériel (Central)', description: 'Parc engins, grues et logistique', type_acces: 'CENTRAL' },
   { id: toUUID('role-commercial'), code: 'RESPONSABLE_COMMERCIAL', libelle: 'Responsable Commercial (Central)', description: 'Programmes de vente sur plans (VEFA)', type_acces: 'CENTRAL' },
   { id: toUUID('role-appro'), code: 'RESPONSABLE_APPROVISIONNEMENTS', libelle: 'Responsable Approvisionnements (Central)', description: 'Centralisation des achats de matériaux', type_acces: 'CENTRAL' },
+  { id: 'c4e8f1a2-7b3d-4c9e-8f1a-2b3c4d5e6f70', code: 'CHEF_PROJET', libelle: 'Chef de Projet (Chantier)', description: 'Supervision globale du projet et coordination des conducteurs, métreur et magasinier', type_acces: 'CHANTIER' },
   { id: toUUID('role-ct'), code: 'CONDUCTEUR_TRAVAUX', libelle: 'Conducteur de Travaux (Chantier)', description: 'Pilotage opérationnel de chantier', type_acces: 'CHANTIER' },
   { id: toUUID('role-metreur'), code: 'METREUR_VERIFICATEUR', libelle: 'Métreur Vérificateur (Chantier)', description: 'Métrés et situations de chantier', type_acces: 'CHANTIER' },
   { id: toUUID('role-magasinier'), code: 'MAGASINIER', libelle: 'Magasinier (Chantier)', description: 'Gestion de stock de chantier', type_acces: 'CHANTIER' }

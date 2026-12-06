@@ -177,6 +177,15 @@ export function getAllowedNavItemsForUser(
     // DEPUIS son propre module (onglet dédié), pas via le module Magasin directement
     items = ['dashboard', 'approvisionnements', 'documents', 'notifications', 'messagerie'];
   }
+  // 8bis. Chef de Projet (Chantier - Supervision complète du projet assigné)
+  else if (
+    roleId === 'role-chef-projet' ||
+    roleId === 'c4e8f1a2-7b3d-4c9e-8f1a-2b3c4d5e6f70' ||
+    poste.includes('chef de projet') ||
+    poste.includes('chef projet')
+  ) {
+    items = ['dashboard', 'suivi-travaux', 'metres', 'magasin', 'pointage', 'approvisionnements', 'documents', 'notifications', 'messagerie'];
+  }
   // 9. Conducteur de Travaux (Chantier)
   else if (
     roleId === 'role-ct' ||
@@ -251,6 +260,7 @@ const ROLE_ALLOWED_MODULES: Record<string, ModuleCode[]> = {
   'role-materiel': ['MATERIEL'],
   'role-commercial': ['COMMERCIAL'],
   'role-appro': ['APPROVISIONNEMENTS', 'MAGASIN'],
+  'role-chef-projet': ['TECHNIQUE', 'CHANTIERS', 'MAGASIN', 'APPROVISIONNEMENTS', 'POINTAGE', 'MATERIEL', 'DOCUMENTS'],
   'role-ct': ['TECHNIQUE', 'CHANTIERS', 'MAGASIN', 'APPROVISIONNEMENTS', 'POINTAGE'],
   'role-metreur': ['TECHNIQUE', 'CHANTIERS'],
   'role-magasinier': ['MAGASIN', 'APPROVISIONNEMENTS']
@@ -264,6 +274,7 @@ const LEGACY_USER_ID_BY_ROLE: Record<string, string> = {
   'role-materiel': 'user-materiel',
   'role-commercial': 'user-commercial',
   'role-appro': 'user-appro',
+  'role-chef-projet': 'user-chef-projet',
   'role-ct': 'user-ct',
   'role-metreur': 'user-metreur',
   'role-magasinier': 'user-magasinier'
