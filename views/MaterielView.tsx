@@ -33,9 +33,7 @@ import {
   Entretien, 
   PieceRemplacable, 
   CategorieMateriel, 
-  StatutMateriel,
-  NiveauUrgence,
-  DemandeMateriel
+  StatutMateriel 
 } from '../types/database';
 import { materielService, AlerteParc } from '../services/materielService';
 
@@ -44,16 +42,11 @@ export const MaterielView: React.FC = () => {
     vehicules, 
     entretiens, 
     piecesRemplacables, 
-    demandesMateriel,
     chantiers, 
     currentUser,
     ajouterVehicule,
     modifierVehicule,
     affecterVehiculeChantier,
-    creerDemandeMateriel,
-    viserDemandeMaterielChefProjet,
-    viserDemandeMaterielDG,
-    affecterMaterielDemande,
     mettreAJourCompteur,
     enregistrerEntretien,
     declarerPanne,
@@ -63,35 +56,7 @@ export const MaterielView: React.FC = () => {
   } = useApp();
 
   // Navigation principale du module Matériel
-  const [activeMainTab, setActiveMainTab] = useState<'INVENTAIRE' | 'ASSURANCES' | 'CONTROLES_TECHNIQUES' | 'DEMANDES_MATERIEL'>('INVENTAIRE');
-
-  // Rôles & Circuit Demandes Matériel
-  const isChefProjet = currentUser?.role_id === 'role-chef-projet' || currentUser?.role_id === 'c4e8f1a2-7b3d-4c9e-8f1a-2b3c4d5e6f70';
-  const isConducteurMat = currentUser?.role_id === 'role-ct' || currentUser?.role_id === '6232a05d-3700-8c1a-322e-837c79b95f21';
-  const isAdminOrDG =
-    currentUser?.role_id === 'role-admin' ||
-    currentUser?.role_id === 'e1765d0a-e4f1-6f94-9f3c-d757a576d60e' ||
-    currentUser?.role_id === 'role-gerant' ||
-    currentUser?.role_id === '7c9e6679-7425-40de-944b-e07fc1f90ae7';
-  const isServiceMateriel =
-    isAdminOrDG ||
-    currentUser?.role_id === 'role-materiel' ||
-    currentUser?.role_id === 'd68d9128-6c26-32f0-9b85-b75e7490db56';
-
-  const [dmFeedback, setDmFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-  const [showNewDemandeForm, setShowNewDemandeForm] = useState(false);
-  const [newDmForm, setNewDmForm] = useState({
-    chantier_id: currentUser?.chantiers_assignes?.[0] || chantiers[0]?.id || '',
-    categorie_materiel: 'PELLES_ENGINS' as CategorieMateriel,
-    designation: '',
-    quantite: 1,
-    date_besoin: new Date().toISOString().split('T')[0],
-    duree_estimee_jours: 15,
-    urgence: 'NORMAL' as NiveauUrgence,
-    motif: ''
-  });
-  const [selectedVehiculeForDemande, setSelectedVehiculeForDemande] = useState<Record<string, string>>({});
-  const [conducteurAffectForDemande, setConducteurAffectForDemande] = useState<Record<string, string>>({});
+  const [activeMainTab, setActiveMainTab] = useState<'INVENTAIRE' | 'ASSURANCES' | 'CONTROLES_TECHNIQUES'>('INVENTAIRE');
 
   // Navigation & Sélections
   const [selectedVehiculeId, setSelectedVehiculeId] = useState<string | null>(null);
@@ -625,21 +590,6 @@ export const MaterielView: React.FC = () => {
             </span>
           )}
         </button>
-        <button
-          onClick={() => setActiveMainTab('DEMANDES_MATERIEL')}
-          className={`flex-1 py-3 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition ${
-            activeMainTab === 'DEMANDES_MATERIEL'
-              ? 'bg-indigo-600 text-white shadow-md'
-              : 'text-slate-600 hover:bg-slate-100'
-          }`}
-        >
-          <ArrowLeftRight className="w-4 h-4" /> Demandes Matériel Chantiers ({demandesMateriel.length})
-          {demandesMateriel.filter(d => d.statut !== 'MISE_A_DISPOSITION' && d.statut !== 'REFUSEE').length > 0 && (
-            <span className="px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 text-[10px] font-black">
-              {demandesMateriel.filter(d => d.statut !== 'MISE_A_DISPOSITION' && d.statut !== 'REFUSEE').length} en cours
-            </span>
-          )}
-        </button>
       </div>
 
       {/* ============================================================ */}
@@ -1164,307 +1114,6 @@ export const MaterielView: React.FC = () => {
                 </tbody>
               </table>
             </div>
-          </div>
-        </div>
-      )}
-
-      {/* ============================================================ */}
-      {/* VUE 4 : DEMANDES MATÉRIEL CHANTIERS (CT -> CP -> DG -> PARC) */}
-      {/* ============================================================ */}
-      {activeMainTab === 'DEMANDES_MATERIEL' && (
-        <div className="space-y-6">
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div>
-              <h2 className="text-lg font-extrabold text-slate-900 flex items-center gap-2">
-                <ArrowLeftRight className="w-5 h-5 text-indigo-600" />
-                Circuit Demandes de Matériel & Engins Chantiers
-              </h2>
-              <p className="text-xs text-slate-500 mt-1">
-                1. Demande Conducteur de Travaux → 2. Visa Chef de Projet → 3. Visa Directeur Général → 4. Mise à disposition ou Transfert inter-chantiers par le Service Matériel.
-              </p>
-            </div>
-            {(isConducteurMat || isChefProjet || isAdminOrDG) && (
-              <button
-                onClick={() => setShowNewDemandeForm(prev => !prev)}
-                className="px-4 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs flex items-center gap-2 shadow-sm shrink-0"
-              >
-                <Plus className="w-4 h-4" />
-                {showNewDemandeForm ? 'Fermer le formulaire' : 'Nouvelle Demande Matériel'}
-              </button>
-            )}
-          </div>
-
-          {dmFeedback && (
-            <div className={`p-4 rounded-2xl border text-xs font-semibold flex items-center justify-between ${
-              dmFeedback.type === 'success' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-rose-50 border-rose-200 text-rose-800'
-            }`}>
-              <span>{dmFeedback.text}</span>
-              <button onClick={() => setDmFeedback(null)} className="text-slate-400 hover:text-slate-700">✕</button>
-            </div>
-          )}
-
-          {showNewDemandeForm && (
-            <form
-              onSubmit={e => {
-                e.preventDefault();
-                const res = creerDemandeMateriel(newDmForm);
-                setDmFeedback({ type: res.success ? 'success' : 'error', text: res.message });
-                if (res.success) {
-                  setShowNewDemandeForm(false);
-                  setNewDmForm(prev => ({ ...prev, designation: '', motif: '' }));
-                }
-              }}
-              className="bg-white rounded-3xl border border-indigo-200 shadow-sm p-6 space-y-4 text-xs"
-            >
-              <h3 className="font-bold text-slate-900 text-sm">Nouvelle Demande de Matériel / Engin pour Chantier</h3>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1">Chantier demandeur *</label>
-                  <select
-                    required
-                    value={newDmForm.chantier_id}
-                    onChange={e => setNewDmForm({ ...newDmForm, chantier_id: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
-                  >
-                    {(currentUser?.type === 'CHANTIER'
-                      ? chantiers.filter(c => currentUser.chantiers_assignes.includes(c.id))
-                      : chantiers
-                    ).map(c => (
-                      <option key={c.id} value={c.id}>{c.nom_projet}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1">Catégorie de matériel *</label>
-                  <select
-                    value={newDmForm.categorie_materiel}
-                    onChange={e => setNewDmForm({ ...newDmForm, categorie_materiel: e.target.value as CategorieMateriel })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
-                  >
-                    <option value="PELLES_ENGINS">Pelle / Engin de terrassement</option>
-                    <option value="GRUE_CHANTIER">Grue à tour / Grue mobile</option>
-                    <option value="BETONNIERE_CENTRALE">Bétonnière / Centrale / Pompe</option>
-                    <option value="CAMION_BENNE">Camion benne / Malaxeur</option>
-                    <option value="CHARIOT_ELEVATEUR">Chariot élévateur / Manitou</option>
-                    <option value="GROUPE_ELECTROGENE">Groupe électrogène</option>
-                    <option value="VEHICULE_LEGER">Véhicule utilitaire / Pickup</option>
-                    <option value="ECHAUFAUDAGE_ETAIEMENT">Échafaudage / Coffrage</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1">Désignation / Capacité souhaitée *</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Ex: Pelle sur chenilles 20T, Camion 10m³..."
-                    value={newDmForm.designation}
-                    onChange={e => setNewDmForm({ ...newDmForm, designation: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200"
-                  />
-                </div>
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1">Quantité</label>
-                  <input
-                    type="number"
-                    min={1}
-                    value={newDmForm.quantite}
-                    onChange={e => setNewDmForm({ ...newDmForm, quantite: Number(e.target.value) || 1 })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200"
-                  />
-                </div>
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1">Date de besoin *</label>
-                  <input
-                    type="date"
-                    required
-                    value={newDmForm.date_besoin}
-                    onChange={e => setNewDmForm({ ...newDmForm, date_besoin: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200"
-                  />
-                </div>
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1">Durée estimée (jours) & Urgence</label>
-                  <div className="flex gap-2">
-                    <input
-                      type="number"
-                      min={1}
-                      value={newDmForm.duree_estimee_jours}
-                      onChange={e => setNewDmForm({ ...newDmForm, duree_estimee_jours: Number(e.target.value) || 1 })}
-                      className="w-24 px-3 py-2 rounded-xl border border-slate-200"
-                    />
-                    <select
-                      value={newDmForm.urgence}
-                      onChange={e => setNewDmForm({ ...newDmForm, urgence: e.target.value as NiveauUrgence })}
-                      className="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-white"
-                    >
-                      <option value="NORMAL">Normal</option>
-                      <option value="URGENT">Urgent</option>
-                      <option value="CRITIQUE_ARRET_CHANTIER">Critique (Arrêt chantier)</option>
-                    </select>
-                  </div>
-                </div>
-              </div>
-              <div>
-                <label className="font-bold text-slate-700 block mb-1">Motif / Travaux concernés *</label>
-                <textarea
-                  required
-                  rows={2}
-                  placeholder="Ex: Fouilles bloc B et évacuation déblais..."
-                  value={newDmForm.motif}
-                  onChange={e => setNewDmForm({ ...newDmForm, motif: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200"
-                />
-              </div>
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowNewDemandeForm(false)}
-                  className="px-4 py-2 rounded-xl border border-slate-200 font-bold"
-                >
-                  Annuler
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold"
-                >
-                  Soumettre la demande
-                </button>
-              </div>
-            </form>
-          )}
-
-          <div className="space-y-4">
-            {demandesMateriel
-              .filter(dm => currentUser?.type !== 'CHANTIER' || currentUser.chantiers_assignes.includes(dm.chantier_id))
-              .map(dm => (
-                <div key={dm.id} className="bg-white rounded-3xl border border-slate-200 shadow-sm p-5 space-y-4">
-                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                    <div>
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-mono font-bold text-xs bg-slate-100 text-slate-800 px-2.5 py-1 rounded-lg">{dm.numero_demande}</span>
-                        <span className="font-bold text-slate-900 text-sm">{dm.quantite} × {dm.designation}</span>
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                          dm.statut === 'MISE_A_DISPOSITION' ? 'bg-emerald-100 text-emerald-800' :
-                          dm.statut === 'APPROUVEE_DG' ? 'bg-blue-100 text-blue-800' :
-                          dm.statut === 'EN_ATTENTE_DG' ? 'bg-purple-100 text-purple-800' :
-                          dm.statut === 'EN_ATTENTE_CHEF_PROJET' ? 'bg-amber-100 text-amber-800' :
-                          'bg-rose-100 text-rose-800'
-                        }`}>
-                          {dm.statut === 'EN_ATTENTE_CHEF_PROJET' ? '1/3 En attente Visa Chef de Projet' :
-                           dm.statut === 'EN_ATTENTE_DG' ? '2/3 En attente Visa Directeur Général' :
-                           dm.statut === 'APPROUVEE_DG' ? '3/3 Visée DG — Attente Service Matériel' :
-                           dm.statut === 'MISE_A_DISPOSITION' ? 'Mise à disposition / Transférée' :
-                           'Refusée'}
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-600 mt-1">
-                        Chantier : <strong>{dm.chantier_nom}</strong> • Demandé par : <strong>{dm.demandeur_nom}</strong> • Besoin : {dm.date_besoin} ({dm.duree_estimee_jours} j)
-                      </p>
-                      <p className="text-xs text-slate-500 italic mt-0.5">Motif : {dm.motif}</p>
-                      {dm.vehicule_affecte_label && (
-                        <p className="text-xs text-emerald-700 font-semibold mt-1">
-                          Engin affecté : {dm.vehicule_affecte_label} (provenance : {dm.chantier_source_nom})
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      {dm.statut === 'EN_ATTENTE_CHEF_PROJET' && (isChefProjet || isAdminOrDG) && (
-                        <>
-                          <button
-                            onClick={() => {
-                              const res = viserDemandeMaterielChefProjet(dm.id, 'VALIDER');
-                              setDmFeedback({ type: res.success ? 'success' : 'error', text: res.message });
-                            }}
-                            className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs"
-                          >
-                            Viser (Chef de Projet)
-                          </button>
-                          <button
-                            onClick={() => {
-                              const res = viserDemandeMaterielChefProjet(dm.id, 'REFUSER');
-                              setDmFeedback({ type: res.success ? 'success' : 'error', text: res.message });
-                            }}
-                            className="px-3 py-1.5 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 font-bold text-xs"
-                          >
-                            Refuser
-                          </button>
-                        </>
-                      )}
-
-                      {dm.statut === 'EN_ATTENTE_DG' && isAdminOrDG && (
-                        <>
-                          <button
-                            onClick={() => {
-                              const res = viserDemandeMaterielDG(dm.id, 'VALIDER');
-                              setDmFeedback({ type: res.success ? 'success' : 'error', text: res.message });
-                            }}
-                            className="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs"
-                          >
-                            Viser (Directeur Général)
-                          </button>
-                          <button
-                            onClick={() => {
-                              const res = viserDemandeMaterielDG(dm.id, 'REFUSER');
-                              setDmFeedback({ type: res.success ? 'success' : 'error', text: res.message });
-                            }}
-                            className="px-3 py-1.5 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 font-bold text-xs"
-                          >
-                            Refuser
-                          </button>
-                        </>
-                      )}
-
-                      {dm.statut === 'APPROUVEE_DG' && isServiceMateriel && (
-                        <div className="flex flex-wrap items-center gap-2 bg-slate-50 p-2 rounded-2xl border border-slate-200">
-                          <select
-                            value={selectedVehiculeForDemande[dm.id] || ''}
-                            onChange={e => setSelectedVehiculeForDemande(prev => ({ ...prev, [dm.id]: e.target.value }))}
-                            className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs"
-                          >
-                            <option value="">-- Choisir engin à affecter / transférer --</option>
-                            {vehicules.map(v => {
-                              const cNom = chantiers.find(c => c.id === v.chantier_id)?.nom_projet || 'Parc Central';
-                              return (
-                                <option key={v.id} value={v.id}>
-                                  {v.num_interne} - {v.marque} {v.modele} (Actuel : {cNom})
-                                </option>
-                              );
-                            })}
-                          </select>
-                          <input
-                            type="text"
-                            placeholder="Conducteur / Opérateur"
-                            value={conducteurAffectForDemande[dm.id] || ''}
-                            onChange={e => setConducteurAffectForDemande(prev => ({ ...prev, [dm.id]: e.target.value }))}
-                            className="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs w-36"
-                          />
-                          <button
-                            onClick={() => {
-                              const vehId = selectedVehiculeForDemande[dm.id];
-                              if (!vehId) {
-                                setDmFeedback({ type: 'error', text: 'Veuillez sélectionner un engin du parc.' });
-                                return;
-                              }
-                              const res = affecterMaterielDemande(dm.id, vehId, conducteurAffectForDemande[dm.id]);
-                              setDmFeedback({ type: res.success ? 'success' : 'error', text: res.message });
-                            }}
-                            className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs"
-                          >
-                            Mettre à disposition / Transférer
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              ))}
-
-            {demandesMateriel.filter(dm => currentUser?.type !== 'CHANTIER' || currentUser.chantiers_assignes.includes(dm.chantier_id)).length === 0 && (
-              <div className="bg-white rounded-3xl border border-slate-200 p-10 text-center text-xs text-slate-500">
-                Aucune demande de matériel enregistrée pour le moment.
-              </div>
-            )}
           </div>
         </div>
       )}

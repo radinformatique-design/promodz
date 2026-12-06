@@ -184,7 +184,7 @@ export function getAllowedNavItemsForUser(
     poste.includes('chef de projet') ||
     poste.includes('chef projet')
   ) {
-    items = ['dashboard', 'suivi-travaux', 'metres', 'magasin', 'pointage', 'approvisionnements', 'materiel', 'documents', 'notifications', 'messagerie'];
+    items = ['dashboard', 'suivi-travaux', 'metres', 'magasin', 'pointage', 'approvisionnements', 'documents', 'notifications', 'messagerie'];
   }
   // 9. Conducteur de Travaux (Chantier)
   else if (
@@ -192,7 +192,7 @@ export function getAllowedNavItemsForUser(
     roleId === '6232a05d-3700-8c1a-322e-837c79b95f21' ||
     poste.includes('conducteur')
   ) {
-    items = ['dashboard', 'suivi-travaux', 'magasin', 'pointage', 'approvisionnements', 'materiel', 'documents', 'notifications', 'messagerie'];
+    items = ['dashboard', 'suivi-travaux', 'pointage', 'documents', 'notifications', 'messagerie'];
   }
   // 10. Métreur Vérificateur (Chantier)
   else if (
@@ -201,7 +201,7 @@ export function getAllowedNavItemsForUser(
     poste.includes('métreur') ||
     poste.includes('metreur')
   ) {
-    items = ['dashboard', 'metres', 'suivi-travaux', 'documents', 'notifications', 'messagerie'];
+    items = ['dashboard', 'metres', 'documents', 'notifications', 'messagerie'];
   }
   // 11. Magasinier (Chantier)
   else if (
@@ -209,7 +209,8 @@ export function getAllowedNavItemsForUser(
     roleId === '2da437dc-9991-c1fb-90d4-03b657ed3843' ||
     poste.includes('magasinier')
   ) {
-    items = ['dashboard', 'magasin', 'approvisionnements', 'documents', 'notifications', 'messagerie'];
+    // Par défaut, le magasinier est limité au Tableau de Bord dynamique, au Magasin, aux Notifications et à la Messagerie de chantier
+    items = ['dashboard', 'magasin', 'notifications', 'messagerie'];
   } else {
     // Profil par défaut non reconnu : consultation minimale transversale + Tableau de bord
     items = ['dashboard', 'notifications', 'messagerie'];
@@ -260,9 +261,9 @@ const ROLE_ALLOWED_MODULES: Record<string, ModuleCode[]> = {
   'role-commercial': ['COMMERCIAL'],
   'role-appro': ['APPROVISIONNEMENTS', 'MAGASIN'],
   'role-chef-projet': ['TECHNIQUE', 'CHANTIERS', 'MAGASIN', 'APPROVISIONNEMENTS', 'POINTAGE', 'MATERIEL', 'DOCUMENTS'],
-  'role-ct': ['TECHNIQUE', 'CHANTIERS', 'MAGASIN', 'APPROVISIONNEMENTS', 'POINTAGE', 'MATERIEL'],
-  'role-metreur': ['TECHNIQUE', 'CHANTIERS', 'DOCUMENTS'],
-  'role-magasinier': ['MAGASIN', 'APPROVISIONNEMENTS', 'DOCUMENTS']
+  'role-ct': ['TECHNIQUE', 'CHANTIERS', 'MAGASIN', 'APPROVISIONNEMENTS', 'POINTAGE'],
+  'role-metreur': ['TECHNIQUE', 'CHANTIERS'],
+  'role-magasinier': ['MAGASIN', 'APPROVISIONNEMENTS']
 };
 
 const LEGACY_USER_ID_BY_ROLE: Record<string, string> = {

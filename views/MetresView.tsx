@@ -542,53 +542,13 @@ export const MetresView: React.FC = () => {
                         <p className="text-xs text-slate-500 mt-1">Période : {sit.periode_mois} • Émise le {sit.date_emission}</p>
                       </div>
 
-                      <div className="flex items-center gap-2 self-start md:self-auto flex-wrap">
-                        <span className={`px-3 py-1 rounded-full text-xs font-black ${
-                          sit.statut === 'APPROUVEE_CT' ? 'bg-emerald-100 text-emerald-800' :
-                          sit.statut === 'VISEE_DIRECTEUR' ? 'bg-purple-100 text-purple-800' :
-                          'bg-amber-100 text-amber-800'
-                        }`}>
-                          {sit.statut === 'APPROUVEE_CT' ? 'VISÉE CHEF PROJET' : sit.statut}
-                        </span>
-                        {sit.statut === 'BROUILLON' && (
-                          <button
-                            onClick={() => validerSituationTravaux(sit.id, 'VERIFIEE_METREUR')}
-                            className="px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs transition"
-                          >
-                            Marquer Vérifiée (Métreur)
-                          </button>
-                        )}
-                        {sit.statut === 'VERIFIEE_METREUR' && (
-                          currentUser?.role_id === 'role-chef-projet' ||
-                          currentUser?.role_id === 'c4e8f1a2-7b3d-4c9e-8f1a-2b3c4d5e6f70' ||
-                          currentUser?.role_id === 'role-admin' ||
-                          currentUser?.role_id === 'e1765d0a-e4f1-6f94-9f3c-d757a576d60e' ||
-                          currentUser?.role_id === 'role-gerant' ||
-                          currentUser?.role_id === '7c9e6679-7425-40de-944b-e07fc1f90ae7'
-                        ) && (
-                          <button
-                            onClick={() => validerSituationTravaux(sit.id, 'APPROUVEE_CT')}
-                            className="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs transition"
-                          >
-                            Viser & Transmettre (Chef de Projet)
-                          </button>
-                        )}
-                        {sit.statut === 'APPROUVEE_CT' && (
-                          currentUser?.role_id === 'role-tech' ||
-                          currentUser?.role_id === '985e2ed0-5886-d4f7-c123-669cf03a7b62' ||
-                          currentUser?.role_id === 'role-admin' ||
-                          currentUser?.role_id === 'e1765d0a-e4f1-6f94-9f3c-d757a576d60e' ||
-                          currentUser?.role_id === 'role-gerant' ||
-                          currentUser?.role_id === '7c9e6679-7425-40de-944b-e07fc1f90ae7'
-                        ) && (
-                          <button
-                            onClick={() => validerSituationTravaux(sit.id, 'VISEE_DIRECTEUR')}
-                            className="px-3 py-1 rounded-lg bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs transition"
-                          >
-                            Visa Siège / Direction
-                          </button>
-                        )}
-                      </div>
+                      <span className={`px-3 py-1 rounded-full text-xs font-black self-start md:self-auto ${
+                        sit.statut === 'APPROUVEE_CT' ? 'bg-emerald-100 text-emerald-800' :
+                        sit.statut === 'VISEE_DIRECTEUR' ? 'bg-purple-100 text-purple-800' :
+                        'bg-amber-100 text-amber-800'
+                      }`}>
+                        {sit.statut}
+                      </span>
                     </div>
 
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4 text-xs">

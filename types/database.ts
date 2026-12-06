@@ -551,7 +551,6 @@ export interface CongeAbsence {
 
 export type StatutDemandeAchat =
   | 'BROUILLON'
-  | 'EN_ATTENTE_CHEF_PROJET'
   | 'EN_ATTENTE_DIRECTION'
   | 'EN_ATTENTE_COMPTABILITE'
   | 'REFUSEE'
@@ -932,49 +931,6 @@ export type CategorieMateriel =
 export type TypeCarburant = 'DIESEL' | 'ESSENCE' | 'ELECTRIQUE' | 'HYBRIDE';
 
 export type StatutMateriel = 'ACTIF' | 'EN_REPARATION' | 'EN_PANNE' | 'EN_MAINTENANCE' | 'EN_TRANSFERT' | 'REFORME';
-
-export type StatutDemandeMateriel =
-  | 'EN_ATTENTE_CHEF_PROJET'
-  | 'EN_ATTENTE_DG'
-  | 'APPROUVEE_DG'
-  | 'MISE_A_DISPOSITION'
-  | 'REFUSEE';
-
-export interface DemandeMaterielHistorique {
-  id: string;
-  statut_precedent: StatutDemandeMateriel | 'NOUVEAU';
-  nouveau_statut: StatutDemandeMateriel;
-  auteur_id: string;
-  auteur_nom: string;
-  auteur_role: string;
-  date: string;
-  commentaire?: string;
-}
-
-export interface DemandeMateriel {
-  id: string;
-  numero_demande: string;
-  chantier_id: string;
-  chantier_nom: string;
-  demandeur_id: string;
-  demandeur_nom: string;
-  demandeur_role: string;
-  categorie_materiel: CategorieMateriel;
-  designation: string;
-  quantite: number;
-  date_besoin: string;
-  duree_estimee_jours: number;
-  urgence: NiveauUrgence;
-  motif: string;
-  statut: StatutDemandeMateriel;
-  vehicule_affecte_id?: string;
-  vehicule_affecte_label?: string;
-  chantier_source_id?: string;
-  chantier_source_nom?: string;
-  historique_validations: DemandeMaterielHistorique[];
-  created_at: string;
-  updated_at: string;
-}
 
 export interface AffectationMaterielChantier {
   id: string;
