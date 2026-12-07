@@ -11,6 +11,8 @@ import { SLUG_TO_UUID, UUID_TO_SLUG, getAllRoleIdentifiers } from '../data/syste
 export const ALL_NAV_ITEMS: string[] = [
   'dashboard',
   'gerant',
+  'chef-projet',
+  'planification',
   'chantiers',
   'suivi-travaux',
   'metres',
@@ -177,14 +179,14 @@ export function getAllowedNavItemsForUser(
     // DEPUIS son propre module (onglet dédié), pas via le module Magasin directement
     items = ['dashboard', 'approvisionnements', 'documents', 'notifications', 'messagerie'];
   }
-  // 8bis. Chef de Projet (Chantier - Supervision complète du projet assigné)
+  // 8bis. Chef de Projet (Chantier - Pilotage projet, Planification, Visa DA & Pointage, sans empiéter sur les autres rôles)
   else if (
     roleId === 'role-chef-projet' ||
     roleId === 'c4e8f1a2-7b3d-4c9e-8f1a-2b3c4d5e6f70' ||
     poste.includes('chef de projet') ||
     poste.includes('chef projet')
   ) {
-    items = ['dashboard', 'suivi-travaux', 'metres', 'magasin', 'pointage', 'approvisionnements', 'documents', 'notifications', 'messagerie'];
+    items = ['dashboard', 'chef-projet', 'planification', 'pointage', 'documents', 'notifications', 'messagerie'];
   }
   // 9. Conducteur de Travaux (Chantier)
   else if (
@@ -260,10 +262,10 @@ const ROLE_ALLOWED_MODULES: Record<string, ModuleCode[]> = {
   'role-materiel': ['MATERIEL'],
   'role-commercial': ['COMMERCIAL'],
   'role-appro': ['APPROVISIONNEMENTS', 'MAGASIN'],
-  'role-chef-projet': ['TECHNIQUE', 'CHANTIERS', 'MAGASIN', 'APPROVISIONNEMENTS', 'POINTAGE', 'MATERIEL', 'DOCUMENTS'],
-  'role-ct': ['TECHNIQUE', 'CHANTIERS', 'MAGASIN', 'APPROVISIONNEMENTS', 'POINTAGE'],
+  'role-chef-projet': ['TECHNIQUE', 'CHANTIERS', 'POINTAGE', 'DOCUMENTS'],
+  'role-ct': ['TECHNIQUE', 'CHANTIERS', 'POINTAGE'],
   'role-metreur': ['TECHNIQUE', 'CHANTIERS'],
-  'role-magasinier': ['MAGASIN', 'APPROVISIONNEMENTS']
+  'role-magasinier': ['MAGASIN']
 };
 
 const LEGACY_USER_ID_BY_ROLE: Record<string, string> = {

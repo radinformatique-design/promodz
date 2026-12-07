@@ -26,6 +26,8 @@ import { JuridiqueView } from '../views/JuridiqueView';
 import { CommercialView } from '../views/CommercialView';
 import { MessagerieView } from '../views/MessagerieView';
 import { GerantView } from '../views/GerantView';
+import { ChefProjetView } from '../views/ChefProjetView';
+import { PlanificationView } from '../views/PlanificationView';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { ModuleCode } from '../types/database';
 import { isNavAllowedForUser } from '../lib/modularPermissions';
@@ -33,6 +35,8 @@ import { isNavAllowedForUser } from '../lib/modularPermissions';
 const navToModule: Record<string, ModuleCode> = {
   dashboard: 'DASHBOARD',
   gerant: 'GERANT',
+  'chef-projet': 'CHEF_PROJET',
+  planification: 'PLANIFICATION',
   'suivi-travaux': 'CHANTIERS',
   chantiers: 'CHANTIERS',
   metres: 'TECHNIQUE',
@@ -78,6 +82,10 @@ const AppContent: React.FC = () => {
         return <DashboardView />;
       case 'gerant':
         return <GerantView />;
+      case 'chef-projet':
+        return <ChefProjetView />;
+      case 'planification':
+        return <PlanificationView />;
       case 'chantiers':
         return <ChantiersView />;
       case 'administration':

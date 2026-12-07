@@ -516,6 +516,8 @@ export const ApprovisionnementsView: React.FC = () => {
     switch (statut) {
       case 'BROUILLON':
         return <span className="px-2.5 py-1 text-xs font-semibold rounded-md bg-slate-100 text-slate-700 border border-slate-300">Brouillon</span>;
+      case 'EN_ATTENTE_CHEF_PROJET':
+        return <span className="px-2.5 py-1 text-xs font-bold rounded-md bg-orange-50 text-orange-900 border border-orange-300 flex items-center gap-1"><Clock className="w-3.5 h-3.5 text-orange-600" /> En attente Visa Chef de Projet</span>;
       case 'EN_ATTENTE_DIRECTION':
         return <span className="px-2.5 py-1 text-xs font-bold rounded-md bg-purple-50 text-purple-900 border border-purple-300 flex items-center gap-1"><Shield className="w-3.5 h-3.5 text-purple-600" /> En attente validation Direction</span>;
       case 'EN_ATTENTE_COMPTABILITE':
@@ -999,6 +1001,7 @@ export const ApprovisionnementsView: React.FC = () => {
                 className="text-xs rounded-lg border-slate-300 bg-white py-1.5 px-2.5 focus:ring-indigo-500 focus:outline-none"
               >
                 <option value="ALL">Tous les statuts ({demandesAchat.length})</option>
+                <option value="EN_ATTENTE_CHEF_PROJET">En attente Visa Chef de Projet</option>
                 <option value="EN_ATTENTE_DIRECTION">En attente validation Direction</option>
                 <option value="EN_ATTENTE_COMPTABILITE">En attente compta</option>
                 <option value="VALIDEE">Validée compta</option>

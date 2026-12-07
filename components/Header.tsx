@@ -50,6 +50,8 @@ export const Header: React.FC = () => {
     switch (nav) {
       case 'dashboard': return 'Tableau de bord consolidé';
       case 'gerant': return 'Espace Gérant (Consultation Globale)';
+      case 'chef-projet': return 'Espace Chef de Projet (Chantier)';
+      case 'planification': return 'Planification des Travaux';
       case 'chantiers': return 'Gestion des Chantiers';
       case 'administration': return 'Administration & Matrice RBAC';
       case 'rh': return 'Ressources Humaines';

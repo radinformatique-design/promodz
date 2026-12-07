@@ -48,6 +48,7 @@ export const MetresView: React.FC = () => {
     rapportsChantier,
     currentUser,
     ajouterLotTravaux,
+    ajouterPosteTravaux,
     ajouterMetre,
     validerSituationTravaux
   } = useApp();
@@ -60,7 +61,17 @@ export const MetresView: React.FC = () => {
   // Modales
   const [isNewMetreModalOpen, setIsNewMetreModalOpen] = useState(false);
   const [isNewLotModalOpen, setIsNewLotModalOpen] = useState(false);
+  const [isNewPosteModalOpen, setIsNewPosteModalOpen] = useState(false);
   const [selectedMetreForDetail, setSelectedMetreForDetail] = useState<MetreVérification | null>(null);
+
+  const [posteForm, setPosteForm] = useState({
+    lot_id: '',
+    code_article: '',
+    designation: '',
+    unite_symbole: 'm³',
+    quantite_prevue: 0,
+    prix_unitaire_ref: 0
+  });
 
   // Formulaire Nouveau Métré
   const [metreForm, setMetreForm] = useState({
@@ -209,6 +220,36 @@ export const MetresView: React.FC = () => {
 
     setIsNewLotModalOpen(false);
     setLotForm({ code_lot: '', libelle: '', budget_prevu: 0, description: '' });
+  };
+
+  const handleOpenNewPoste = (defaultLotId?: string) => {
+    setPosteForm({
+      lot_id: defaultLotId || chantierLots[0]?.id || '',
+      code_article: '',
+      designation: '',
+      unite_symbole: 'm³',
+      quantite_prevue: 0,
+      prix_unitaire_ref: 0
+    });
+    setIsNewPosteModalOpen(true);
+  };
+
+  const handleCreatePosteSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!posteForm.lot_id || !posteForm.code_article.trim() || !posteForm.designation.trim()) {
+      alert('Veuillez renseigner le lot, le code article et la désignation du poste.');
+      return;
+    }
+    ajouterPosteTravaux({
+      lot_id: posteForm.lot_id,
+      unite_id: `u-${posteForm.unite_symbole}`,
+      unite_symbole: posteForm.unite_symbole,
+      code_article: posteForm.code_article.trim().toUpperCase(),
+      designation: posteForm.designation.trim(),
+      quantite_prevue: Number(posteForm.quantite_prevue) || 0,
+      prix_unitaire_ref: Number(posteForm.prix_unitaire_ref) || 0
+    });
+    setIsNewPosteModalOpen(false);
   };
 
   return (
@@ -437,12 +478,21 @@ export const MetresView: React.FC = () => {
                 <h2 className="text-sm font-bold text-slate-900">Bordereau des Prix Unitaires (BPU) & Décomposition du Marché</h2>
                 <p className="text-[11px] text-slate-500">Nomenclatures contractuelles des postes par lot de travaux</p>
               </div>
-              <button
-                onClick={() => setIsNewLotModalOpen(true)}
-                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold flex items-center gap-2 shadow-sm transition-all self-start sm:self-auto"
-              >
-                <Plus className="w-4 h-4" /> Nouveau Lot de Travaux
-              </button>
+              <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                <button
+                  onClick={() => handleOpenNewPoste()}
+                  disabled={chantierLots.length === 0}
+                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold flex items-center gap-2 shadow-sm transition-all"
+                >
+                  <Plus className="w-4 h-4" /> Nouveau Poste BPU
+                </button>
+                <button
+                  onClick={() => setIsNewLotModalOpen(true)}
+                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold flex items-center gap-2 shadow-sm transition-all"
+                >
+                  <Plus className="w-4 h-4" /> Nouveau Lot de Travaux
+                </button>
+              </div>
             </div>
 
             <div className="overflow-x-auto">
@@ -460,54 +510,103 @@ export const MetresView: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {chantierLots.map(lot => {
-                    const lotPostes = postesTravaux.filter(p => p.lot_id === lot.id);
-                    const progress = getLotProgress(lot.id, lot.budget_prevu);
+                  {chantierLots.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="py-12 text-center text-slate-500">
+                        Aucun lot de travaux défini pour ce chantier. Cliquez sur « Nouveau Lot de Travaux » pour démarrer le bordereau BPU.
+                      </td>
+                    </tr>
+                  ) : (
+                    chantierLots.map(lot => {
+                      const lotPostes = postesTravaux.filter(p => p.lot_id === lot.id);
+                      const lotBudget = Number(lot.budget_prevu ?? (lot as any).montant_marche ?? 0) || 0;
+                      const progress = getLotProgress(lot.id, lotBudget);
 
-                    return (
-                      <React.Fragment key={lot.id}>
-                        <tr className="bg-blue-50/60 font-bold border-t border-b border-blue-100">
-                          <td className="py-2.5 px-4 font-mono text-blue-900">{lot.code_lot}</td>
-                          <td colSpan={4} className="py-2.5 px-4 uppercase text-blue-950 font-black">{lot.libelle}</td>
-                          <td className="py-2.5 px-4 text-center font-bold text-blue-800 font-mono">{progress}%</td>
-                          <td colSpan={2} className="py-2.5 px-4 text-right font-mono text-blue-900">
-                            Budget : {lot.budget_prevu.toLocaleString()} DZD
-                          </td>
-                        </tr>
+                      return (
+                        <React.Fragment key={lot.id}>
+                          <tr className="bg-blue-50/60 font-bold border-t border-b border-blue-100">
+                            <td className="py-2.5 px-4 font-mono text-blue-900">{lot.code_lot || (lot as any).code || 'LOT'}</td>
+                            <td colSpan={4} className="py-2.5 px-4 uppercase text-blue-950 font-black">
+                              <div className="flex items-center justify-between gap-2">
+                                <span>{lot.libelle || (lot as any).designation || 'Lot de travaux'}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenNewPoste(lot.id)}
+                                  className="px-2.5 py-1 rounded-lg bg-white hover:bg-blue-100 text-blue-700 border border-blue-200 text-[10px] font-bold normal-case inline-flex items-center gap-1"
+                                >
+                                  <Plus className="w-3 h-3" /> Ajouter un poste
+                                </button>
+                              </div>
+                            </td>
+                            <td className="py-2.5 px-4 text-center font-bold text-blue-800 font-mono">{progress}%</td>
+                            <td colSpan={2} className="py-2.5 px-4 text-right font-mono text-blue-900">
+                              Budget : {lotBudget.toLocaleString()} DZD
+                            </td>
+                          </tr>
 
-                        {lotPostes.map(p => {
-                          const qteMesuree = getPosteQuantiteExecutee(p.id);
-                          const pct = p.quantite_prevue > 0 ? Math.min(100, Math.round((qteMesuree / p.quantite_prevue) * 100)) : 0;
-                          return (
-                            <tr key={p.id} className="hover:bg-slate-50 transition-colors">
-                              <td className="py-3 px-4 font-mono text-slate-500 pl-8">{p.code_article}</td>
-                              <td className="py-3 px-4 font-semibold text-slate-800">{p.designation}</td>
-                              <td className="py-3 px-4 text-center">
-                                <span className="px-2 py-0.5 rounded bg-slate-100 font-mono text-[10px] font-bold">
-                                  {p.unite_symbole}
-                                </span>
-                              </td>
-                              <td className="py-3 px-4 text-right font-mono text-slate-600">{p.quantite_prevue.toLocaleString()}</td>
-                              <td className="py-3 px-4 text-right font-mono font-bold text-blue-700">{qteMesuree.toLocaleString()}</td>
-                              <td className="py-3 px-4 text-center">
-                                <div className="flex items-center justify-center gap-2">
-                                  <div className="w-16 h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                                    <div className="h-full bg-blue-600 rounded-full" style={{ width: `${pct}%` }} />
-                                  </div>
-                                  <span className="text-[10px] font-bold text-slate-600 w-8">{pct}%</span>
-                                </div>
-                              </td>
-                              <td className="py-3 px-4 text-right font-mono text-slate-600">{p.prix_unitaire_ref.toLocaleString()} DZD</td>
-                              <td className="py-3 px-4 text-right font-mono font-bold text-slate-900">
-                                {(p.quantite_prevue * p.prix_unitaire_ref).toLocaleString()} DZD
+                          {lotPostes.length === 0 ? (
+                            <tr>
+                              <td colSpan={8} className="py-3 px-8 text-[11px] italic text-slate-400">
+                                Aucun poste BPU enregistré dans ce lot.
                               </td>
                             </tr>
-                          );
-                        })}
-                      </React.Fragment>
-                    );
-                  })}
+                          ) : (
+                            lotPostes.map(p => {
+                              const qteMesuree = getPosteQuantiteExecutee(p.id);
+                              const qtePrevue = Number(p.quantite_prevue ?? 0) || 0;
+                              const puRef = Number(p.prix_unitaire_ref ?? 0) || 0;
+                              const pct = qtePrevue > 0 ? Math.min(100, Math.round((qteMesuree / qtePrevue) * 100)) : 0;
+                              return (
+                                <tr key={p.id} className="hover:bg-slate-50 transition-colors">
+                                  <td className="py-3 px-4 font-mono text-slate-500 pl-8">{p.code_article}</td>
+                                  <td className="py-3 px-4 font-semibold text-slate-800">{p.designation}</td>
+                                  <td className="py-3 px-4 text-center">
+                                    <span className="px-2 py-0.5 rounded bg-slate-100 font-mono text-[10px] font-bold">
+                                      {p.unite_symbole}
+                                    </span>
+                                  </td>
+                                  <td className="py-3 px-4 text-right font-mono text-slate-600">{qtePrevue.toLocaleString()}</td>
+                                  <td className="py-3 px-4 text-right font-mono font-bold text-blue-700">{qteMesuree.toLocaleString()}</td>
+                                  <td className="py-3 px-4 text-center">
+                                    <div className="flex items-center justify-center gap-2">
+                                      <div className="w-16 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                                        <div className="h-full bg-blue-600 rounded-full" style={{ width: `${pct}%` }} />
+                                      </div>
+                                      <span className="text-[10px] font-bold text-slate-600 w-8">{pct}%</span>
+                                    </div>
+                                  </td>
+                                  <td className="py-3 px-4 text-right font-mono text-slate-600">{puRef.toLocaleString()} DZD</td>
+                                  <td className="py-3 px-4 text-right font-mono font-bold text-slate-900">
+                                    {(qtePrevue * puRef).toLocaleString()} DZD
+                                  </td>
+                                </tr>
+                              );
+                            })
+                          )}
+                        </React.Fragment>
+                      );
+                    })
+                  )}
                 </tbody>
+                {chantierLots.length > 0 && (
+                  <tfoot className="bg-slate-100 border-t-2 border-slate-200 font-bold text-slate-900">
+                    <tr>
+                      <td colSpan={6} className="py-3 px-4 text-right uppercase text-[11px]">
+                        Total Budget Marché (Lots) / Montant BPU Postes :
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono text-xs text-slate-600">
+                        {chantierLots.reduce((acc, l) => acc + (Number(l.budget_prevu ?? (l as any).montant_marche ?? 0) || 0), 0).toLocaleString()} DZD
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono text-xs text-blue-800">
+                        {postesTravaux
+                          .filter(p => chantierLots.some(l => l.id === p.lot_id))
+                          .reduce((acc, p) => acc + (Number(p.quantite_prevue ?? 0) || 0) * (Number(p.prix_unitaire_ref ?? 0) || 0), 0)
+                          .toLocaleString()}{' '}
+                        DZD
+                      </td>
+                    </tr>
+                  </tfoot>
+                )}
               </table>
             </div>
           </div>
@@ -825,6 +924,116 @@ export const MetresView: React.FC = () => {
                   className="px-5 py-2 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700"
                 >
                   Créer le Lot
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: Nouveau Poste BPU */}
+      {isNewPosteModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-md w-full p-6 space-y-4 animate-in zoom-in-95 duration-200">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="font-bold text-slate-900 text-base">Ajouter un Poste au Bordereau BPU</h3>
+              <button onClick={() => setIsNewPosteModalOpen(false)} className="text-slate-400 hover:text-slate-700">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleCreatePosteSubmit} className="space-y-4 text-xs">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Lot de Travaux *</label>
+                <select
+                  required
+                  value={posteForm.lot_id}
+                  onChange={(e) => setPosteForm({ ...posteForm, lot_id: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                >
+                  <option value="">-- Sélectionner un lot --</option>
+                  {chantierLots.map(l => (
+                    <option key={l.id} value={l.id}>
+                      {l.code_lot} - {l.libelle}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Code Article *</label>
+                  <input
+                    type="text"
+                    required
+                    value={posteForm.code_article}
+                    onChange={(e) => setPosteForm({ ...posteForm, code_article: e.target.value })}
+                    placeholder="Ex: GO-01"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Unité *</label>
+                  <select
+                    value={posteForm.unite_symbole}
+                    onChange={(e) => setPosteForm({ ...posteForm, unite_symbole: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                  >
+                    <option value="m³">m³</option>
+                    <option value="m²">m²</option>
+                    <option value="ML">ML</option>
+                    <option value="Kg">Kg</option>
+                    <option value="Tonne">Tonne</option>
+                    <option value="U">Unité (U)</option>
+                    <option value="Ens">Ensemble (Ens)</option>
+                    <option value="Fft">Forfait (Fft)</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Désignation du Poste *</label>
+                <input
+                  type="text"
+                  required
+                  value={posteForm.designation}
+                  onChange={(e) => setPosteForm({ ...posteForm, designation: e.target.value })}
+                  placeholder="Ex: Béton armé dosé à 350 kg/m³ pour poteaux"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Quantité Prévue</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    value={posteForm.quantite_prevue || ''}
+                    onChange={(e) => setPosteForm({ ...posteForm, quantite_prevue: parseFloat(e.target.value) || 0 })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Prix Unitaire (DZD)</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    value={posteForm.prix_unitaire_ref || ''}
+                    onChange={(e) => setPosteForm({ ...posteForm, prix_unitaire_ref: parseFloat(e.target.value) || 0 })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono"
+                  />
+                </div>
+              </div>
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setIsNewPosteModalOpen(false)}
+                  className="px-4 py-2 border border-slate-200 rounded-xl font-bold"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 bg-emerald-600 text-white rounded-xl font-bold hover:bg-emerald-700"
+                >
+                  Ajouter au BPU
                 </button>
               </div>
             </form>

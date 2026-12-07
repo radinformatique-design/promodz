@@ -26,7 +26,8 @@ import {
   Store,
   Clock,
   MessageSquareText,
-  Crown
+  Crown,
+  CalendarRange
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { ModuleCode } from '../types/database';
@@ -71,9 +72,17 @@ export const Sidebar: React.FC = () => {
     return articlesStock.filter(a => chantiersIds.includes(a.chantier_id) && a.quantite_stock <= a.seuil_alerte_minimum).length;
   }, [currentUser, articlesStock, chantiers]);
 
+  const chefProjetBadgeCount = React.useMemo(() => {
+    if (!currentUser) return 0;
+    const chantiersIds = currentUser.type === 'CHANTIER' ? currentUser.chantiers_assignes : chantiers.map((c: any) => c.id);
+    return demandesAchat.filter(d => d.statut === 'EN_ATTENTE_CHEF_PROJET' && chantiersIds.includes(d.chantier_id)).length;
+  }, [currentUser, demandesAchat, chantiers]);
+
   const navItems: { id: string; module: ModuleCode; label: string; icon: any; badge?: number; isSpecial?: boolean }[] = [
     { id: 'dashboard', module: 'DASHBOARD', label: 'Tableau de bord', icon: LayoutDashboard },
     { id: 'gerant', module: 'GERANT', label: 'Espace Gérant (Global)', icon: Crown, isSpecial: true },
+    { id: 'chef-projet', module: 'CHEF_PROJET', label: 'Espace Chef de Projet', icon: ClipboardCheck, badge: chefProjetBadgeCount, isSpecial: true },
+    { id: 'planification', module: 'PLANIFICATION', label: 'Planification Travaux', icon: CalendarRange },
     { id: 'suivi-travaux', module: 'CHANTIERS', label: 'Suivi des travaux', icon: HardHat },
     { id: 'metres', module: 'TECHNIQUE', label: 'Métrés', icon: Ruler },
     { id: 'pointage', module: 'POINTAGE', label: 'Pointage & Présences', icon: Clock },

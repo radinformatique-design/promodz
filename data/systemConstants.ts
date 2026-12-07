@@ -34,6 +34,8 @@ export const MODULES_LIST: {
 }[] = [
   { code: 'DASHBOARD', libelle: 'Tableau de bord', description: 'Cockpit exécutif, indicateurs clés et métriques de performance', categorie: 'SYSTEME', isCentralOnly: false },
   { code: 'GERANT', libelle: "Vue Gérant (Consultation Globale)", description: "Module spécial du Gérant de l'Entreprise pour consulter toutes les sections", categorie: 'SYSTEME', isCentralOnly: true },
+  { code: 'CHEF_PROJET', libelle: 'Espace Chef de Projet (Chantier)', description: 'Module dédié Chef de Projet : matériel, personnel, affectation aux bâtiments, stock et visa DA', categorie: 'CHANTIER', isCentralOnly: false },
+  { code: 'PLANIFICATION', libelle: 'Planification des Travaux', description: 'Planning Gantt, phases, lots, jalons et affectation par bâtiment de chantier', categorie: 'CHANTIER', isCentralOnly: false },
   { code: 'CHANTIERS', libelle: 'Chantiers (Suivi des travaux & Gros-Œuvre)', description: 'Journal de chantier quotidien, avancement gros-œuvre et contrôles CTC', categorie: 'CHANTIER', isCentralOnly: false },
   { code: 'POINTAGE', libelle: 'Pointage & Présences (Chantiers & Siège)', description: 'Feuille de présence quotidienne, pointage terrain/siège, heures supplémentaires et retards', categorie: 'CHANTIER', isCentralOnly: false },
   { code: 'TECHNIQUE', libelle: 'Technique & Métrés', description: 'Métrés contradictoires, bordereaux BPU, situations de travaux sous-traitants et plans BET', categorie: 'CHANTIER', isCentralOnly: false },
@@ -346,6 +348,17 @@ const BASE_SYSTEM_ROLE_PERMISSIONS: RolePermission[] = [
 
   // 8bis. CHEF DE PROJET (Chantier - Supervision complète du projet assigné)
   { role_id: 'role-chef-projet', permission_id: 'perm-dashboard-consulter' },
+  { role_id: 'role-chef-projet', permission_id: 'perm-chef_projet-consulter' },
+  { role_id: 'role-chef-projet', permission_id: 'perm-chef_projet-ajouter' },
+  { role_id: 'role-chef-projet', permission_id: 'perm-chef_projet-modifier' },
+  { role_id: 'role-chef-projet', permission_id: 'perm-chef_projet-valider' },
+  { role_id: 'role-chef-projet', permission_id: 'perm-chef_projet-refuser' },
+  { role_id: 'role-chef-projet', permission_id: 'perm-planification-consulter' },
+  { role_id: 'role-chef-projet', permission_id: 'perm-planification-ajouter' },
+  { role_id: 'role-chef-projet', permission_id: 'perm-planification-modifier' },
+  { role_id: 'role-chef-projet', permission_id: 'perm-planification-supprimer' },
+  { role_id: 'role-chef-projet', permission_id: 'perm-planification-valider' },
+  { role_id: 'role-chef-projet', permission_id: 'perm-planification-exporter' },
   { role_id: 'role-chef-projet', permission_id: 'perm-chantiers-consulter' },
   { role_id: 'role-chef-projet', permission_id: 'perm-chantiers-modifier' },
   { role_id: 'role-chef-projet', permission_id: 'perm-technique-consulter' },

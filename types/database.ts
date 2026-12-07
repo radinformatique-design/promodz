@@ -34,6 +34,8 @@ export type PermissionAction =
 export type ModuleCode = 
   | 'DASHBOARD'
   | 'GERANT'
+  | 'CHEF_PROJET'
+  | 'PLANIFICATION'
   | 'ADMINISTRATION'
   | 'RH'
   | 'JURIDIQUE'
@@ -442,6 +444,9 @@ export interface Employe {
   chantier_actuel_id: string; // FK -> Chantier
   chantier_actuel_nom: string;
   date_affectation_actuelle: string;
+  batiment_id?: string; // FK -> StructureChantier (Bâtiment / Bloc)
+  batiment_nom?: string;
+  date_affectation_batiment?: string;
   
   statut: EmployeStatut;
   
@@ -551,6 +556,7 @@ export interface CongeAbsence {
 
 export type StatutDemandeAchat =
   | 'BROUILLON'
+  | 'EN_ATTENTE_CHEF_PROJET'
   | 'EN_ATTENTE_DIRECTION'
   | 'EN_ATTENTE_COMPTABILITE'
   | 'REFUSEE'
@@ -1438,4 +1444,40 @@ export interface ChatConversation {
   target_chantier_id?: string;
   group_info?: ChatGroupInfo;
   participants_noms?: string[];
+}
+
+// ==========================================
+// PLANIFICATION DES TRAVAUX (CHEF DE PROJET)
+// ==========================================
+
+export type StatutTachePlanning =
+  | 'PLANIFIEE'
+  | 'EN_COURS'
+  | 'TERMINEE'
+  | 'EN_RETARD'
+  | 'SUSPENDUE';
+
+export interface TachePlanning {
+  id: string;
+  chantier_id: string;
+  chantier_nom?: string;
+  batiment_id?: string;
+  batiment_nom?: string;
+  lot_id?: string;
+  lot_libelle?: string;
+  titre: string;
+  phase: string; // ex: 'Terrassement', 'Gros Œuvre', 'Maçonnerie', 'Corps d’État Secondaires', 'Finitions', 'VRD'
+  date_debut: string; // YYYY-MM-DD
+  date_fin: string; // YYYY-MM-DD
+  avancement_pct: number; // 0-100
+  statut: StatutTachePlanning;
+  priorite: 'NORMALE' | 'HAUTE' | 'CRITIQUE';
+  responsable_nom?: string;
+  effectif_prevu?: number;
+  jalon?: boolean;
+  observations?: string;
+  cree_par_id?: string;
+  cree_par_nom?: string;
+  created_at: string;
+  updated_at: string;
 }

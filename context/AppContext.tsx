@@ -64,7 +64,8 @@ import {
   ReservationVenteVEFA,
   ChatMessage,
   ChatConversation,
-  ChatGroupInfo
+  ChatGroupInfo,
+  TachePlanning
 } from '../types/database';
 import {
   DEFAULT_ENTREPRISE,
@@ -361,6 +362,15 @@ interface AppContextType {
   ajouterSituationTravaux: (sit: Omit<SituationTravaux, 'id'>) => SituationTravaux;
   validerSituationTravaux: (id: string, statut: SituationTravaux['statut']) => void;
 
+  // Chef de Projet & Planification des Travaux
+  affecterEmployeBatiment: (employeId: string, batimentId: string, batimentNom: string) => { success: boolean; message: string };
+  ajouterStructureBatiment: (chantierId: string, libelle: string, type?: 'BATIMENT' | 'BLOC' | 'ETAGE' | 'OUVRAGE') => StructureChantier;
+  viserDemandeAchatChefProjet: (daId: string, decision: 'VALIDER' | 'REFUSER', commentaire?: string) => { success: boolean; message: string };
+  tachesPlanning: TachePlanning[];
+  ajouterTachePlanning: (data: Omit<TachePlanning, 'id' | 'created_at' | 'updated_at'>) => TachePlanning;
+  modifierTachePlanning: (id: string, updates: Partial<TachePlanning>) => void;
+  supprimerTachePlanning: (id: string) => void;
+
   // Navigation & Access Guard
   activeNav: string;
   setActiveNav: (nav: string) => void;
@@ -453,6 +463,23 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [controlesCTC, setControlesCTC] = useState<ControleCTC[]>([]);
   const [plansBET, setPlansBET] = useState<PlanBET[]>([]);
   const [situationsTravaux, setSituationsTravaux] = useState<SituationTravaux[]>([]);
+  const [tachesPlanning, setTachesPlanning] = useState<TachePlanning[]>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem('batiprom_taches_planning');
+        if (saved) return JSON.parse(saved);
+      } catch {}
+    }
+    return [];
+  });
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem('batiprom_taches_planning', JSON.stringify(tachesPlanning));
+      } catch {}
+    }
+  }, [tachesPlanning]);
 
   // ==========================================
   // CHARGEMENT DONNÉES DEPUIS LA BASE DE DONNÉES (Supabase)
@@ -499,7 +526,19 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
               exercices_comptables: data.parametresGeneraux.exercices_comptables || DEFAULT_PARAMETRES_GENERAUX.exercices_comptables,
             });
           }
-          setEmployes(data.employes ?? []);
+          let loadedEmployes: Employe[] = data.employes ?? [];
+          if (typeof window !== 'undefined') {
+            try {
+              const rawBat = localStorage.getItem('batiprom_employes_batiments');
+              if (rawBat) {
+                const batMap = JSON.parse(rawBat);
+                loadedEmployes = loadedEmployes.map(e =>
+                  batMap[e.id] ? { ...e, ...batMap[e.id] } : e
+                );
+              }
+            } catch {}
+          }
+          setEmployes(loadedEmployes);
           setAffectationsHistorique(data.affectationsHistorique ?? []);
           setCongesAbsences(data.congesAbsences ?? []);
           setPointages(data.pointages ?? []);
@@ -521,7 +560,15 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           setNotifications(data.notifications ?? []);
           setAuditLogs(data.auditLogs ?? []);
           setDocuments(data.documents ?? []);
-          setLotsTravaux(data.lotsTravaux ?? []);
+          setLotsTravaux(
+            (data.lotsTravaux ?? []).map((l: any) => ({
+              ...l,
+              code_lot: l.code_lot || l.code || 'LOT',
+              libelle: l.libelle || l.designation || 'Lot sans libellé',
+              budget_prevu: Number(l.budget_prevu ?? l.montant_marche ?? 0) || 0,
+              ordre: Number(l.ordre ?? 0) || 0
+            }))
+          );
           setStructuresChantier(data.structuresChantier ?? []);
           setPostesTravaux(data.postesTravaux ?? []);
           setMetres(data.metres ?? []);
@@ -2112,6 +2159,14 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     const siteCodeShort = targetChantier.code_chantier.split('-')[1] || 'CHT';
     const numeroDa = `DA-2026-${siteCodeShort}-${String(nextIdNum).padStart(4, '0')}`;
 
+    const isChefProjet =
+      currentUser?.role_id === 'role-chef-projet' ||
+      currentUser?.role_id === 'c4e8f1a2-7b3d-4c9e-8f1a-2b3c4d5e6f70' ||
+      (currentUser?.poste?.toLowerCase().includes('chef de projet') ?? false) ||
+      (currentUser?.poste?.toLowerCase().includes('chef projet') ?? false);
+    const isAdminOrCentral = currentUser?.type === 'CENTRAL';
+    const initialStatut: StatutDemandeAchat = (isChefProjet || isAdminOrCentral) ? 'EN_ATTENTE_DIRECTION' : 'EN_ATTENTE_CHEF_PROJET';
+
     const newDa: DemandeAchat = {
       id: `da-${Date.now()}`,
       numero_da: numeroDa,
@@ -2119,7 +2174,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       chantier_nom: targetChantier.nom_projet,
       demandeur_id: currentUser?.id || 'user-ct',
       demandeur_nom: currentUser ? `${currentUser.prenom} ${currentUser.nom}` : 'Conducteur de Travaux',
-      demandeur_role: currentUser?.role_id === 'role-metreur' ? 'Métreur Vérificateur' : 'Conducteur de Travaux',
+      demandeur_role: isChefProjet ? 'Chef de Projet' : (currentUser?.role_id === 'role-metreur' ? 'Métreur Vérificateur' : 'Conducteur de Travaux'),
       date_demande: todayStr,
       designation_produit: data.designation_produit,
       famille_article: data.famille_article,
@@ -2129,17 +2184,19 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       justification: data.justification,
       date_besoin_chantier: data.date_besoin_chantier,
       estimation_budget_dzd: data.estimation_budget_dzd || 0,
-      statut: 'EN_ATTENTE_DIRECTION', // TOUTE DEMANDE DE CHANTIER NÉCESSITE LA VALIDATION PRÉALABLE DU DIRECTEUR
+      statut: initialStatut,
       historique_validations: [
         {
           id: `hist-da-${Date.now()}`,
           statut_precedent: 'BROUILLON',
-          nouveau_statut: 'EN_ATTENTE_DIRECTION',
+          nouveau_statut: initialStatut,
           auteur_id: currentUser?.id || 'user-ct',
           auteur_nom: currentUser ? `${currentUser.prenom} ${currentUser.nom}` : 'Conducteur de Travaux',
-          auteur_role: currentUser?.role_id === 'role-metreur' ? 'Métreur Vérificateur' : 'Conducteur de Travaux',
+          auteur_role: isChefProjet ? 'Chef de Projet' : (currentUser?.role_id === 'role-metreur' ? 'Métreur Vérificateur' : 'Conducteur de Travaux'),
           date: nowIso,
-          commentaire: `Émission de la demande d'achat terrain. En attente d'arbitrage de la Direction Générale. Justification: "${data.justification}". Niveau d'urgence: ${data.niveau_urgence}.`
+          commentaire: initialStatut === 'EN_ATTENTE_CHEF_PROJET'
+            ? `Émission de la demande d'achat par le terrain. En attente de visa du Chef de Projet du chantier. Justification: "${data.justification}". Niveau d'urgence: ${data.niveau_urgence}.`
+            : `Émission de la demande d'achat. En attente d'arbitrage de la Direction Générale. Justification: "${data.justification}". Niveau d'urgence: ${data.niveau_urgence}.`
         }
       ],
       created_at: nowIso,
@@ -2148,35 +2205,67 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
     setDemandesAchat(prev => [newDa, ...prev]);
 
-    // Notification systématique : Direction Générale pour validation souveraine, Comptabilité & Approvisionnements pour information
-    notifierDemandeChantier({
-      titre: `Demande d'Achat : ${numeroDa} - ${data.designation_produit}`,
-      message: `Le chantier "${targetChantier.nom_projet}" sollicite ${data.quantite_demandee} ${data.unite_mesure} de "${data.designation_produit}" (Urgence : ${data.niveau_urgence}, Budget estimé : ${(data.estimation_budget_dzd || 0).toLocaleString('fr-DZ')} DZD). Justification : "${data.justification}".`,
-      module: 'APPROVISIONNEMENTS',
-      chantierId: data.chantier_id,
-      chantierNom: targetChantier.nom_projet,
-      entiteType: 'DEMANDE_ACHAT',
-      entiteId: newDa.id,
-      lienAction: '/approvisionnements',
-      priorite: data.niveau_urgence === 'CRITIQUE_ARRET_CHANTIER' ? 'URGENTE' : (data.niveau_urgence === 'URGENT' ? 'HAUTE' : 'NORMALE'),
-      servicesCentraux: [
-        { id: 'user-compta', role: 'RESPONSABLE_COMPTABILITE', nom: 'Farid Saidi (Comptabilité & Contrôle)' },
-        { id: 'user-appro', role: 'RESPONSABLE_APPROVISIONNEMENTS', nom: 'Yacine Bouzid (Approvisionnements)' }
-      ]
-    });
+    if (initialStatut === 'EN_ATTENTE_CHEF_PROJET') {
+      const chefProjetChantier = utilisateurs.find(
+        u =>
+          (u.role_id === 'role-chef-projet' || u.role_id === 'c4e8f1a2-7b3d-4c9e-8f1a-2b3c4d5e6f70') &&
+          u.chantiers_assignes.includes(data.chantier_id)
+      );
+      const notifChef: Notification = {
+        id: `notif-cp-${Date.now()}`,
+        created_at: nowIso,
+        titre: `Visa Chef de Projet requis : ${numeroDa} - ${data.designation_produit}`,
+        message: `${newDa.demandeur_nom} (${newDa.demandeur_role}) sollicite ${data.quantite_demandee} ${data.unite_mesure} de "${data.designation_produit}" pour "${targetChantier.nom_projet}". Votre visa est requis avant transmission à la Direction.`,
+        type: 'VALIDATION_REQUISE',
+        priorite: data.niveau_urgence === 'CRITIQUE_ARRET_CHANTIER' ? 'URGENTE' : (data.niveau_urgence === 'URGENT' ? 'HAUTE' : 'NORMALE'),
+        module: 'APPROVISIONNEMENTS',
+        destinataire_id: chefProjetChantier?.id || 'role-chef-projet',
+        destinataire_role: 'CHEF_PROJET',
+        destinataire_nom: chefProjetChantier ? `${chefProjetChantier.prenom} ${chefProjetChantier.nom}` : 'Chef de Projet Chantier',
+        chantier_id: data.chantier_id,
+        chantier_nom: targetChantier.nom_projet,
+        entite_type: 'DEMANDE_ACHAT',
+        entite_id: newDa.id,
+        statut_validation: 'EN_ATTENTE',
+        lu: false,
+        lien_action: '/chef-projet'
+      };
+      setNotifications(prev => [notifChef, ...prev]);
+    } else {
+      // Notification systématique : Direction Générale pour validation souveraine, Comptabilité & Approvisionnements pour information
+      notifierDemandeChantier({
+        titre: `Demande d'Achat : ${numeroDa} - ${data.designation_produit}`,
+        message: `Le chantier "${targetChantier.nom_projet}" sollicite ${data.quantite_demandee} ${data.unite_mesure} de "${data.designation_produit}" (Urgence : ${data.niveau_urgence}, Budget estimé : ${(data.estimation_budget_dzd || 0).toLocaleString('fr-DZ')} DZD). Justification : "${data.justification}".`,
+        module: 'APPROVISIONNEMENTS',
+        chantierId: data.chantier_id,
+        chantierNom: targetChantier.nom_projet,
+        entiteType: 'DEMANDE_ACHAT',
+        entiteId: newDa.id,
+        lienAction: '/approvisionnements',
+        priorite: data.niveau_urgence === 'CRITIQUE_ARRET_CHANTIER' ? 'URGENTE' : (data.niveau_urgence === 'URGENT' ? 'HAUTE' : 'NORMALE'),
+        servicesCentraux: [
+          { id: 'user-compta', role: 'RESPONSABLE_COMPTABILITE', nom: 'Farid Saidi (Comptabilité & Contrôle)' },
+          { id: 'user-appro', role: 'RESPONSABLE_APPROVISIONNEMENTS', nom: 'Yacine Bouzid (Approvisionnements)' }
+        ]
+      });
+    }
 
     logOperation(
       'CREATION',
       'APPROVISIONNEMENTS',
       'appro_demandes_achat',
       newDa.id,
-      `Création de la Demande d'Achat ${numeroDa} pour le chantier ${targetChantier.nom_projet} (${data.quantite_demandee} ${data.unite_mesure} de ${data.designation_produit}). Transmise à la Direction pour validation.`,
+      initialStatut === 'EN_ATTENTE_CHEF_PROJET'
+        ? `Création de la Demande d'Achat ${numeroDa} pour le chantier ${targetChantier.nom_projet} (${data.quantite_demandee} ${data.unite_mesure} de ${data.designation_produit}). Transmise au Chef de Projet pour visa.`
+        : `Création de la Demande d'Achat ${numeroDa} pour le chantier ${targetChantier.nom_projet} (${data.quantite_demandee} ${data.unite_mesure} de ${data.designation_produit}). Transmise à la Direction pour validation.`,
       data.chantier_id
     );
 
     return {
       success: true,
-      message: `Demande d'achat ${numeroDa} émise avec succès. Notifiée au Directeur Général pour validation souveraine, et aux services Comptabilité & Approvisionnements pour information.`,
+      message: initialStatut === 'EN_ATTENTE_CHEF_PROJET'
+        ? `Demande d'achat ${numeroDa} émise avec succès. Transmise au Chef de Projet du chantier pour visa avant envoi à la Direction.`
+        : `Demande d'achat ${numeroDa} émise avec succès. Notifiée au Directeur Général pour validation souveraine, et aux services Comptabilité & Approvisionnements pour information.`,
       da: newDa
     };
   };
@@ -4304,6 +4393,226 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     return newSit;
   };
 
+  // ==========================================
+  // CHEF DE PROJET & PLANIFICATION DES TRAVAUX
+  // ==========================================
+
+  const affecterEmployeBatiment = (
+    employeId: string,
+    batimentId: string,
+    batimentNom: string
+  ): { success: boolean; message: string } => {
+    const emp = employes.find(e => e.id === employeId);
+    if (!emp) return { success: false, message: 'Employé introuvable.' };
+
+    if (currentUser?.type === 'CHANTIER' && !currentUser.chantiers_assignes.includes(emp.chantier_actuel_id)) {
+      return { success: false, message: 'Accès refusé : cet employé n’appartient pas à votre chantier.' };
+    }
+
+    const nowIso = new Date().toISOString();
+    const dateStr = nowIso.split('T')[0];
+
+    setEmployes(prev =>
+      prev.map(e =>
+        e.id === employeId
+          ? {
+              ...e,
+              batiment_id: batimentId || undefined,
+              batiment_nom: batimentNom || undefined,
+              date_affectation_batiment: dateStr,
+              updated_at: nowIso
+            }
+          : e
+      )
+    );
+
+    if (typeof window !== 'undefined') {
+      try {
+        const raw = localStorage.getItem('batiprom_employes_batiments');
+        const map = raw ? JSON.parse(raw) : {};
+        map[employeId] = {
+          batiment_id: batimentId || undefined,
+          batiment_nom: batimentNom || undefined,
+          date_affectation_batiment: dateStr
+        };
+        localStorage.setItem('batiprom_employes_batiments', JSON.stringify(map));
+      } catch {}
+    }
+
+    logOperation(
+      'MODIFICATION',
+      'CHEF_PROJET',
+      'rh_employes',
+      employeId,
+      `Affectation de ${emp.prenom} ${emp.nom} (${emp.matricule}) au bâtiment "${batimentNom || 'Non affecté'}" par le Chef de Projet.`,
+      emp.chantier_actuel_id
+    );
+
+    return {
+      success: true,
+      message: `${emp.prenom} ${emp.nom} affecté(e) à "${batimentNom}" avec succès.`
+    };
+  };
+
+  const ajouterStructureBatiment = (
+    chantierId: string,
+    libelle: string,
+    type: 'BATIMENT' | 'BLOC' | 'ETAGE' | 'OUVRAGE' = 'BATIMENT'
+  ): StructureChantier => {
+    const newStruct: StructureChantier = {
+      id: `struct-${Date.now()}`,
+      chantier_id: chantierId,
+      type,
+      libelle: libelle.trim()
+    };
+    setStructuresChantier(prev => [...prev, newStruct]);
+    logOperation('CREATION', 'CHEF_PROJET', 'structures_chantier', newStruct.id, `Création de la structure "${newStruct.libelle}" (${type})`, chantierId);
+    return newStruct;
+  };
+
+  const viserDemandeAchatChefProjet = (
+    daId: string,
+    decision: 'VALIDER' | 'REFUSER',
+    commentaire?: string
+  ): { success: boolean; message: string } => {
+    const da = demandesAchat.find(d => d.id === daId);
+    if (!da) return { success: false, message: "Demande d'achat introuvable." };
+
+    if (da.statut !== 'EN_ATTENTE_CHEF_PROJET') {
+      return { success: false, message: "Cette demande d'achat n'est pas en attente de visa du Chef de Projet." };
+    }
+
+    if (currentUser?.type === 'CHANTIER' && !currentUser.chantiers_assignes.includes(da.chantier_id)) {
+      return { success: false, message: 'Accès refusé : cette DA ne concerne pas votre chantier assigné.' };
+    }
+
+    const nowIso = new Date().toISOString();
+    const auteurNom = currentUser ? `${currentUser.prenom} ${currentUser.nom}` : 'Chef de Projet';
+    const nextStatut: StatutDemandeAchat = decision === 'VALIDER' ? 'EN_ATTENTE_DIRECTION' : 'REFUSEE';
+
+    const newHist: DemandeAchatValidationHistorique = {
+      id: `hist-cp-${Date.now()}`,
+      statut_precedent: da.statut,
+      nouveau_statut: nextStatut,
+      auteur_id: currentUser?.id || 'user-cp',
+      auteur_nom: auteurNom,
+      auteur_role: 'Chef de Projet (Chantier)',
+      date: nowIso,
+      commentaire:
+        commentaire?.trim() ||
+        (decision === 'VALIDER'
+          ? 'Demande visée par le Chef de Projet après vérification terrain. Transmise à la Direction Générale.'
+          : 'Demande refusée par le Chef de Projet.')
+    };
+
+    setDemandesAchat(prev =>
+      prev.map(d =>
+        d.id === daId
+          ? {
+              ...d,
+              statut: nextStatut,
+              historique_validations: [...d.historique_validations, newHist],
+              updated_at: nowIso
+            }
+          : d
+      )
+    );
+
+    // Marquer l'éventuelle notification Chef de Projet comme traitée
+    setNotifications(prev =>
+      prev.map(n =>
+        n.entite_type === 'DEMANDE_ACHAT' && n.entite_id === daId && n.statut_validation === 'EN_ATTENTE'
+          ? { ...n, statut_validation: decision === 'VALIDER' ? 'VALIDE' : 'REFUSE', lu: true, date_lecture: nowIso }
+          : n
+      )
+    );
+
+    if (decision === 'VALIDER') {
+      notifierDemandeChantier({
+        titre: `Demande d'Achat visée par Chef de Projet : ${da.numero_da}`,
+        message: `La DA ${da.numero_da} (${da.quantite_demandee} ${da.unite_mesure} de "${da.designation_produit}") pour "${da.chantier_nom}" a été visée par ${auteurNom} (Chef de Projet). En attente de validation finale de la Direction Générale.`,
+        module: 'APPROVISIONNEMENTS',
+        chantierId: da.chantier_id,
+        chantierNom: da.chantier_nom,
+        entiteType: 'DEMANDE_ACHAT',
+        entiteId: da.id,
+        lienAction: '/approvisionnements',
+        priorite: da.niveau_urgence === 'CRITIQUE_ARRET_CHANTIER' ? 'URGENTE' : (da.niveau_urgence === 'URGENT' ? 'HAUTE' : 'NORMALE'),
+        servicesCentraux: [
+          { id: 'user-compta', role: 'RESPONSABLE_COMPTABILITE', nom: 'Farid Saidi (Comptabilité & Contrôle)' },
+          { id: 'user-appro', role: 'RESPONSABLE_APPROVISIONNEMENTS', nom: 'Yacine Bouzid (Approvisionnements)' }
+        ]
+      });
+    } else {
+      const feedbackNotif: Notification = {
+        id: `notif-cp-ref-${Date.now()}`,
+        created_at: nowIso,
+        titre: `DA refusée par le Chef de Projet : ${da.numero_da}`,
+        message: `Votre demande ${da.numero_da} (${da.designation_produit}) a été refusée par ${auteurNom}. Motif : ${newHist.commentaire}`,
+        type: 'AVERTISSEMENT',
+        priorite: 'HAUTE',
+        module: 'APPROVISIONNEMENTS',
+        destinataire_id: da.demandeur_id,
+        destinataire_role: 'CONDUCTEUR_TRAVAUX',
+        destinataire_nom: da.demandeur_nom,
+        chantier_id: da.chantier_id,
+        chantier_nom: da.chantier_nom,
+        entite_type: 'DEMANDE_ACHAT',
+        entite_id: da.id,
+        lu: false,
+        lien_action: '/suivi-travaux'
+      };
+      setNotifications(prev => [feedbackNotif, ...prev]);
+    }
+
+    logOperation(
+      'APPROBATION_TECHNIQUE',
+      'CHEF_PROJET',
+      'appro_demandes_achat',
+      daId,
+      decision === 'VALIDER'
+        ? `Visa Chef de Projet accordé sur DA ${da.numero_da} (${da.designation_produit}) -> transmise à la Direction.`
+        : `Refus Chef de Projet sur DA ${da.numero_da}. Motif: ${newHist.commentaire}`,
+      da.chantier_id
+    );
+
+    return {
+      success: true,
+      message:
+        decision === 'VALIDER'
+          ? `DA ${da.numero_da} visée et transmise à la Direction Générale.`
+          : `DA ${da.numero_da} refusée et notifiée au Conducteur de Travaux.`
+    };
+  };
+
+  const ajouterTachePlanning = (data: Omit<TachePlanning, 'id' | 'created_at' | 'updated_at'>): TachePlanning => {
+    const nowIso = new Date().toISOString();
+    const newTache: TachePlanning = {
+      ...data,
+      id: `plan-${Date.now()}`,
+      cree_par_id: currentUser?.id,
+      cree_par_nom: currentUser ? `${currentUser.prenom} ${currentUser.nom}` : 'Chef de Projet',
+      created_at: nowIso,
+      updated_at: nowIso
+    };
+    setTachesPlanning(prev => [newTache, ...prev]);
+    logOperation('CREATION', 'PLANIFICATION', 'taches_planning', newTache.id, `Ajout tâche planning "${newTache.titre}" (${newTache.date_debut} -> ${newTache.date_fin})`, newTache.chantier_id);
+    return newTache;
+  };
+
+  const modifierTachePlanning = (id: string, updates: Partial<TachePlanning>) => {
+    const nowIso = new Date().toISOString();
+    setTachesPlanning(prev =>
+      prev.map(t => (t.id === id ? { ...t, ...updates, updated_at: nowIso } : t))
+    );
+    logOperation('MODIFICATION', 'PLANIFICATION', 'taches_planning', id, `Mise à jour tâche planning ${id}`);
+  };
+
+  const supprimerTachePlanning = (id: string) => {
+    setTachesPlanning(prev => prev.filter(t => t.id !== id));
+    logOperation('SUPPRESSION', 'PLANIFICATION', 'taches_planning', id, `Suppression tâche planning ${id}`);
+  };
+
   const validerSituationTravaux = (id: string, statut: SituationTravaux['statut']) => {
     setSituationsTravaux(prev => prev.map(s => s.id === id ? { ...s, statut, valide_par_nom: currentUser ? `${currentUser.prenom} ${currentUser.nom}` : undefined } : s));
     logOperation('APPROBATION_TECHNIQUE', 'TECHNIQUE', 'situations_travaux', id, `Validation situation travaux -> ${statut}`);
@@ -4489,6 +4798,15 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         ajouterPlanBET,
         ajouterSituationTravaux,
         validerSituationTravaux,
+
+        // Chef de Projet & Planification des Travaux
+        affecterEmployeBatiment,
+        ajouterStructureBatiment,
+        viserDemandeAchatChefProjet,
+        tachesPlanning,
+        ajouterTachePlanning,
+        modifierTachePlanning,
+        supprimerTachePlanning,
 
         activeNav,
         setActiveNav,

@@ -518,7 +518,7 @@ export const TechniqueView: React.FC = () => {
                           />
                         </div>
                         <div className="flex justify-between text-[10px] text-slate-400">
-                          <span>Budget engagé prévu : {lot.budget_prevu.toLocaleString()} DZD</span>
+                          <span>Budget engagé prévu : {(Number(lot.budget_prevu ?? (lot as any).montant_marche ?? 0) || 0).toLocaleString()} DZD</span>
                           <span>{postesTravaux.filter(p => p.lot_id === lot.id).length} postes d'exécution</span>
                         </div>
                       </div>
@@ -637,7 +637,7 @@ export const TechniqueView: React.FC = () => {
                             {lotProgress}%
                           </td>
                           <td colSpan={2} className="py-2.5 px-4 text-right font-mono text-indigo-900">
-                            Budget : {lot.budget_prevu.toLocaleString()} DZD
+                            Budget : {(Number(lot.budget_prevu ?? (lot as any).montant_marche ?? 0) || 0).toLocaleString()} DZD
                           </td>
                         </tr>
 

@@ -1120,18 +1120,22 @@ export const SuiviTravauxView: React.FC = () => {
                           <td className="py-3 px-4">
                             <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold inline-flex items-center gap-1 ${
                               da.statut === 'VALIDEE' ? 'bg-emerald-100 text-emerald-800' :
+                              da.statut === 'EN_ATTENTE_CHEF_PROJET' ? 'bg-orange-100 text-orange-800' :
+                              da.statut === 'EN_ATTENTE_DIRECTION' ? 'bg-purple-100 text-purple-800' :
                               da.statut === 'EN_ATTENTE_COMPTABILITE' ? 'bg-amber-100 text-amber-800' :
                               da.statut === 'EN_COURS_APPROVISIONNEMENT' ? 'bg-blue-100 text-blue-800' :
                               da.statut === 'LIVREE' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
                               da.statut === 'REFUSEE' ? 'bg-rose-100 text-rose-800' :
                               'bg-slate-100 text-slate-700'
                             }`}>
+                              {da.statut === 'EN_ATTENTE_CHEF_PROJET' && '⏳ Visa Chef de Projet en attente'}
+                              {da.statut === 'EN_ATTENTE_DIRECTION' && '🛡️ Validation Direction en attente'}
                               {da.statut === 'EN_ATTENTE_COMPTABILITE' && '⏳ Visa Compta en attente'}
                               {da.statut === 'VALIDEE' && '✓ Validée par Compta'}
                               {da.statut === 'EN_COURS_APPROVISIONNEMENT' && '📦 Fournisseur en cours'}
                               {da.statut === 'LIVREE' && '✔ Reçue au Magasin'}
                               {da.statut === 'REFUSEE' && '✕ Refusée'}
-                              {!['EN_ATTENTE_COMPTABILITE', 'VALIDEE', 'EN_COURS_APPROVISIONNEMENT', 'LIVREE', 'REFUSEE'].includes(da.statut) && da.statut}
+                              {!['EN_ATTENTE_CHEF_PROJET', 'EN_ATTENTE_DIRECTION', 'EN_ATTENTE_COMPTABILITE', 'VALIDEE', 'EN_COURS_APPROVISIONNEMENT', 'LIVREE', 'REFUSEE'].includes(da.statut) && da.statut}
                             </span>
                           </td>
                           <td className="py-3 px-4 text-slate-600 max-w-xs truncate" title={da.justification}>

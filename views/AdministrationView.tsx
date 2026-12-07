@@ -62,6 +62,8 @@ import { productionSecurityService, BackupSnapshot } from '../services/productio
 const MODULE_ICONS: Record<ModuleCode, any> = {
   DASHBOARD: LayoutDashboard,
   GERANT: ShieldCheck,
+  CHEF_PROJET: HardHat,
+  PLANIFICATION: Clock,
   CHANTIERS: HardHat,
   POINTAGE: Clock,
   TECHNIQUE: Ruler,
@@ -1790,7 +1792,20 @@ export const AdministrationView: React.FC = () => {
                   <label className="block font-medium text-slate-700 mb-1">Rôle RBAC Attribué *</label>
                   <select
                     value={userFormData.role_id}
-                    onChange={(e) => setUserFormData({ ...userFormData, role_id: e.target.value })}
+                    onChange={(e) => {
+                      const nextRoleId = e.target.value;
+                      const siteRoleIds = [
+                        'role-chef-projet', 'c4e8f1a2-7b3d-4c9e-8f1a-2b3c4d5e6f70',
+                        'role-ct', '6232a05d-3700-8c1a-322e-837c79b95f21',
+                        'role-metreur', 'ed23deee-c671-67bf-6d71-ab7f2129c34d',
+                        'role-magasinier', '2da437dc-9991-c1fb-90d4-03b657ed3843'
+                      ];
+                      setUserFormData({
+                        ...userFormData,
+                        role_id: nextRoleId,
+                        type: siteRoleIds.includes(nextRoleId) ? 'CHANTIER' : userFormData.type
+                      });
+                    }}
                     className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white"
                   >
                     {roles.map(r => (
