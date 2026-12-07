@@ -16,7 +16,9 @@ import {
   CalendarDays,
   Plus,
   Trash2,
-  Sparkles
+  Sparkles,
+  ShieldCheck,
+  CheckCircle2
 } from 'lucide-react';
 import { Chantier, Employe, PointageLigne, PointageStatut, Utilisateur } from '../types/database';
 import {
@@ -32,6 +34,10 @@ interface PointageMensuelPanelProps {
   chantiers: Chantier[];
   title?: string;
   subtitle?: string;
+  canVisaMensuel?: boolean;
+  visaChantierId?: string;
+  visaAuthorName?: string;
+  onVisaMensuel?: (mois: string, chantierId: string) => void;
 }
 
 const STATUT_BADGES: Record<string, { label: string; short: string; cls: string; cellCls: string }> = {
@@ -98,7 +104,11 @@ export const PointageMensuelPanel: React.FC<PointageMensuelPanelProps> = ({
   utilisateurs = [],
   chantiers,
   title = 'Pointage Mensuel & Période Configurable',
-  subtitle = 'Grille complète du 1er au dernier jour du mois (ou Du / Au) avec marquage des week-ends (Ven/Sam) et jours fériés.'
+  subtitle = 'Grille complète du 1er au dernier jour du mois (ou Du / Au) avec marquage des week-ends (Ven/Sam) et jours fériés.',
+  canVisaMensuel = false,
+  visaChantierId,
+  visaAuthorName = 'Chef de Projet',
+  onVisaMensuel
 }) => {
   const currentMonth = useMemo(() => new Date().toISOString().slice(0, 7), []);
   const initialBounds = useMemo(() => getMonthBounds(currentMonth), [currentMonth]);
@@ -114,6 +124,49 @@ export const PointageMensuelPanel: React.FC<PointageMensuelPanelProps> = ({
 
   // Jours fériés mobiles personnalisables (ex: Aïd, Achoura, Mawlid)
   const [customHolidays, setCustomHolidays] = useState<Record<string, string>>({});
+
+  // Visas de fin de mois du Chef de Projet (clé: `${chantierId}|${YYYY-MM}`)
+  const [monthlyVisas, setMonthlyVisas] = useState<
+    Record<string, { visePar: string; dateVisa: string; mois: string; chantierId: string }>
+  >(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem('batiprom_pointage_visas_cp');
+        if (saved) return JSON.parse(saved);
+      } catch {}
+    }
+    return {};
+  });
+
+  const activeVisaChantierId =
+    visaChantierId || (chantierFilter !== 'ALL' ? chantierFilter : chantiers.length === 1 ? chantiers[0].id : '');
+  const activeVisaMonth = selectedMonth || dateFrom.slice(0, 7);
+  const currentVisaKey = activeVisaChantierId && activeVisaMonth ? `${activeVisaChantierId}|${activeVisaMonth}` : '';
+  const currentVisa = currentVisaKey ? monthlyVisas[currentVisaKey] : undefined;
+
+  const handleViserFinDeMois = () => {
+    if (!activeVisaChantierId || !activeVisaMonth) return;
+    const entry = {
+      visePar: visaAuthorName,
+      dateVisa: new Date().toLocaleDateString('fr-DZ', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      }),
+      mois: activeVisaMonth,
+      chantierId: activeVisaChantierId
+    };
+    const next = { ...monthlyVisas, [currentVisaKey]: entry };
+    setMonthlyVisas(next);
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem('batiprom_pointage_visas_cp', JSON.stringify(next));
+      } catch {}
+    }
+    onVisaMensuel?.(activeVisaMonth, activeVisaChantierId);
+  };
   const [newHolidayDate, setNewHolidayDate] = useState('');
   const [newHolidayLabel, setNewHolidayLabel] = useState('');
   const [showHolidayForm, setShowHolidayForm] = useState(false);
@@ -554,6 +607,49 @@ export const PointageMensuelPanel: React.FC<PointageMensuelPanelProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Bandeau Visa Fin de Mois (Chef de Projet) */}
+      {(canVisaMensuel || currentVisa) && activeVisaChantierId && (
+        <div
+          className={`rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+            currentVisa
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+              : 'bg-indigo-50 border-indigo-200 text-indigo-900'
+          }`}
+        >
+          <div className="flex items-start sm:items-center gap-3">
+            <div
+              className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                currentVisa ? 'bg-emerald-600 text-white' : 'bg-indigo-600 text-white'
+              }`}
+            >
+              {currentVisa ? <CheckCircle2 className="w-5 h-5" /> : <ShieldCheck className="w-5 h-5" />}
+            </div>
+            <div>
+              <div className="font-bold text-xs sm:text-sm">
+                {currentVisa
+                  ? `Pointage du mois (${activeVisaMonth}) visé par le Chef de Projet`
+                  : `Visa Fin de Mois — Chef de Projet (${activeVisaMonth})`}
+              </div>
+              <div className="text-xs opacity-80 mt-0.5">
+                {currentVisa
+                  ? `Visé par ${currentVisa.visePar} le ${currentVisa.dateVisa}. Prêt pour la paie RH.`
+                  : 'La saisie quotidienne appartient aux Conducteurs de Travaux. Vérifiez la grille du mois puis apposez votre visa de fin de mois.'}
+              </div>
+            </div>
+          </div>
+
+          {canVisaMensuel && !currentVisa && (
+            <button
+              onClick={handleViserFinDeMois}
+              className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold flex items-center gap-2 shadow-sm transition-all cursor-pointer shrink-0"
+            >
+              <ShieldCheck className="w-4 h-4" />
+              Viser le pointage du mois ({activeVisaMonth})
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Formulaire rapide d'ajout de Jour Férié Mobile (Aïd, Achoura, etc.) */}
       {showHolidayForm && (

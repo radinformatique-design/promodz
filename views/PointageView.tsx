@@ -103,10 +103,11 @@ export const PointageView: React.FC = () => {
     hasPermission
   } = useApp();
 
-  // Détection des privilèges de rôle
+  // Détection des privilèges de rôle (séparation stricte Conducteur vs Chef de Projet)
   const isConducteur =
     currentUser?.role_id === 'role-ct' ||
-    currentUser?.role_id === '6232a05d-3700-8c1a-322e-837c79b95f21' ||
+    currentUser?.role_id === '6232a05d-3700-8c1a-322e-837c79b95f21';
+  const isChefProjet =
     currentUser?.role_id === 'role-chef-projet' ||
     currentUser?.role_id === 'c4e8f1a2-7b3d-4c9e-8f1a-2b3c4d5e6f70';
   const isRH = currentUser?.role_id === 'role-rh' || currentUser?.role_id === '47481389-df1b-1ae3-cebc-9213b5db25e8' || currentUser?.role_id === 'role-admin' || currentUser?.role_id === 'e1765d0a-e4f1-6f94-9f3c-d757a576d60e';
@@ -347,11 +348,14 @@ export const PointageView: React.FC = () => {
               <span>Gestion des Présences & Temps de Travail — BatiProm Algérie</span>
             </div>
             <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight">
-              Pointage Quotidien du Personnel
+              {isChefProjet ? 'Visa Mensuel du Pointage Projet' : 'Pointage Quotidien du Personnel'}
             </h1>
             <p className="text-slate-300 text-sm mt-1.5 max-w-2xl font-medium">
               {isConducteur && (
                 <>Pointage obligatoire des ouvriers et équipes de votre chantier. Clôture stricte à <strong>{heureLimite}</strong>.</>
+              )}
+              {isChefProjet && (
+                <>Supervision et visa de fin de mois du pointage de votre projet. La saisie quotidienne relève de la responsabilité des Conducteurs de Travaux.</>
               )}
               {isRH && (
                 <>Gestion unifiée : saisie du pointage de l'administration du siège et supervision / consolidation de l'ensemble des chantiers.</>
@@ -506,13 +510,13 @@ export const PointageView: React.FC = () => {
         </div>
       )}
 
-      {/* Vue Mensuelle / Période Configurable (RH ou Conducteur de Travaux) */}
-      {(isRH && rhActiveTab === 'mensuel') || (isConducteur && conducteurActiveTab === 'mensuel') ? (
+      {/* Vue Mensuelle / Période Configurable (RH, Conducteur de Travaux ou Visa Fin de Mois Chef de Projet) */}
+      {(isRH && rhActiveTab === 'mensuel') || (isConducteur && conducteurActiveTab === 'mensuel') || isChefProjet ? (
         <PointageMensuelPanel
-          pointages={isConducteur ? pointages.filter(p => p.chantier_id === conducteurChantierId) : pointages}
-          employes={isConducteur ? employes.filter(e => e.chantier_actuel_id === conducteurChantierId) : employes}
+          pointages={isConducteur || isChefProjet ? pointages.filter(p => p.chantier_id === conducteurChantierId) : pointages}
+          employes={isConducteur || isChefProjet ? employes.filter(e => e.chantier_actuel_id === conducteurChantierId) : employes}
           utilisateurs={
-            isConducteur
+            isConducteur || isChefProjet
               ? utilisateurs.filter(
                   u =>
                     u.type === 'CHANTIER' &&
@@ -521,17 +525,31 @@ export const PointageView: React.FC = () => {
                 )
               : utilisateurs
           }
-          chantiers={isConducteur ? allChantiers.filter(c => c.id === conducteurChantierId) : allChantiers}
+          chantiers={isConducteur || isChefProjet ? allChantiers.filter(c => c.id === conducteurChantierId) : allChantiers}
           title={
-            isConducteur
-              ? `Pointage du Mois — ${targetChantierObj?.nom_projet || 'Mon Chantier'}`
-              : 'Pointage du Mois & Période Configurable (Du / Au)'
+            isChefProjet
+              ? `Visa Fin de Mois du Pointage — ${allChantiers.find(c => c.id === conducteurChantierId)?.nom_projet || 'Mon Projet'}`
+              : isConducteur
+                ? `Pointage du Mois — ${targetChantierObj?.nom_projet || 'Mon Chantier'}`
+                : 'Pointage du Mois & Période Configurable (Du / Au)'
           }
           subtitle={
-            isConducteur
-              ? 'Grille complète du 1er au dernier jour du mois (ou Du / Au) de votre chantier, incluant tout le personnel (ouvriers, conducteur, magasinier, métreur) avec week-ends et jours fériés.'
-              : 'Grille complète du 1er au dernier jour du mois (ou Du / Au) incluant tout le personnel (ouvriers, conducteur, magasinier, métreur) avec week-ends et jours fériés.'
+            isChefProjet
+              ? 'Contrôle et visa de fin de mois de l’ensemble du personnel du projet (conducteurs, ouvriers, magasinier, métreur).'
+              : isConducteur
+                ? 'Grille complète du 1er au dernier jour du mois (ou Du / Au) de votre chantier, incluant tout le personnel (ouvriers, conducteur, magasinier, métreur) avec week-ends et jours fériés.'
+                : 'Grille complète du 1er au dernier jour du mois (ou Du / Au) incluant tout le personnel (ouvriers, conducteur, magasinier, métreur) avec week-ends et jours fériés.'
           }
+          canVisaMensuel={isChefProjet}
+          visaChantierId={isConducteur || isChefProjet ? conducteurChantierId : undefined}
+          visaAuthorName={currentUser ? `${currentUser.prenom} ${currentUser.nom}` : 'Chef de Projet'}
+          onVisaMensuel={(mois) => {
+            setFeedbackMessage({
+              type: 'success',
+              text: `Pointage du mois ${mois} visé avec succès par le Chef de Projet.`
+            });
+            setTimeout(() => setFeedbackMessage(null), 4000);
+          }}
         />
       ) : (
         <>
