@@ -176,6 +176,21 @@ export class AuthService {
     // Mise à jour date dernier accès
     user.dernier_acces = new Date().toISOString();
 
+    // Synchroniser le cookie de session HTTP-only côté serveur
+    if (typeof window !== 'undefined') {
+      fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          email: user.email,
+          userId: user.id,
+          roleId: user.role_id,
+          type: user.type
+        })
+      }).catch(() => {});
+    }
+
     return { success: true, user, token };
   }
 
@@ -188,6 +203,9 @@ export class AuthService {
     }
     this.currentSessionToken = null;
     this.currentAuthenticatedUser = null;
+    if (typeof window !== 'undefined') {
+      fetch('/api/auth/logout', { method: 'POST', credentials: 'include' }).catch(() => {});
+    }
   }
 
   public getAuthenticatedUser(): Utilisateur | null {
@@ -199,6 +217,19 @@ export class AuthService {
     // Crée une session si inexistante
     const token = `jwt_sim_${user.type.toLowerCase()}_${Date.now()}`;
     this.currentSessionToken = token;
+    if (typeof window !== 'undefined') {
+      fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          email: user.email,
+          userId: user.id,
+          roleId: user.role_id,
+          type: user.type
+        })
+      }).catch(() => {});
+    }
     this.sessions.unshift({
       id: `sess-${Date.now()}`,
       user_id: user.id,

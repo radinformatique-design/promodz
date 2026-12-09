@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
+import { showToast } from '../lib/toast';
 import { JournalHistoriquePanel } from '../components/JournalHistoriquePanel';
 import { 
   Layers, 
@@ -234,7 +235,7 @@ export const TechniqueView: React.FC = () => {
   const handleCreateMetreSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!metreForm.poste_id || !metreForm.structure_id || metreForm.quantite_executee <= 0) {
-      alert('Veuillez renseigner le poste, la structure et une quantité positive.');
+      showToast('Veuillez renseigner le poste, la structure et une quantité positive.', 'error');
       return;
     }
 
@@ -264,7 +265,7 @@ export const TechniqueView: React.FC = () => {
   const handleCreateRapportSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!rapportForm.activites_realisees) {
-      alert('Veuillez décrire les activités réalisées sur le chantier.');
+      showToast('Veuillez décrire les activités réalisées sur le chantier.', 'error');
       return;
     }
 
@@ -303,7 +304,7 @@ export const TechniqueView: React.FC = () => {
   const handleCreateLotSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!lotForm.code_lot || !lotForm.libelle) {
-      alert('Veuillez renseigner le code et le libellé du lot.');
+      showToast('Veuillez renseigner le code et le libellé du lot.', 'error');
       return;
     }
 
@@ -325,7 +326,7 @@ export const TechniqueView: React.FC = () => {
   const handleCreateCTCSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!ctcForm.numero_pv || !ctcForm.ouvrage_concerne) {
-      alert('Veuillez renseigner le numéro du PV et l’ouvrage concerné.');
+      showToast('Veuillez renseigner le numéro du PV et l’ouvrage concerné.', 'error');
       return;
     }
 
@@ -993,7 +994,7 @@ export const TechniqueView: React.FC = () => {
                 <p className="text-xs text-slate-500">Décomptes contradictoires calculés d'après les métrés validés, avec retenue de garantie de 5%.</p>
               </div>
               <button 
-                onClick={() => alert("Pour créer une situation, sélectionnez les métrés validés du mois dans l'onglet Métrés.")}
+                onClick={() => showToast("Pour créer une situation, sélectionnez les métrés validés du mois dans l'onglet Métrés.", 'info')}
                 className="px-4 py-2 bg-indigo-600 text-white rounded-xl text-xs font-bold flex items-center gap-2 shadow-sm hover:bg-indigo-700 transition-all self-start sm:self-auto"
               >
                 <Plus className="w-4 h-4" /> Générer Décompte Mensuel

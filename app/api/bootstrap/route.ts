@@ -86,6 +86,7 @@ export async function GET() {
       biensImmobiliers,
       clientsProspects,
       reservationsVEFA,
+      tachesPlanning,
     ] = await Promise.all([
       fetchTable('utilisateurs', 'nom'),
       fetchTable('roles', 'code'),
@@ -133,6 +134,7 @@ export async function GET() {
       fetchTable('biens_immobiliers', 'created_at'),
       fetchTable('clients_prospects', 'created_at'),
       fetchTable('reservations_vefa', 'created_at'),
+      fetchTable('taches_planning', 'date_debut'),
     ]);
 
     const chantiersMap = new Map((chantiers ?? []).map((c: any) => [c.id, c.nom_projet]));
@@ -207,6 +209,7 @@ export async function GET() {
         controlesCTC: controlesCTC ?? [],
         plansBET: plansBET ?? [],
         situationsTravaux: situationsTravaux ?? [],
+        tachesPlanning: tachesPlanning ?? [],
         facturesClients: facturesClients ?? [],
         transactions: transactions ?? [],
         declarationsFiscales: declarationsFiscales ?? [],

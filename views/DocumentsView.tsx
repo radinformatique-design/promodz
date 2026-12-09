@@ -15,6 +15,7 @@ import {
   FileBadge
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { showToast } from '../lib/toast';
 import { DocumentGED, ModuleCode } from '../types/database';
 
 export const DocumentsView: React.FC = () => {
@@ -207,7 +208,7 @@ export const DocumentsView: React.FC = () => {
                 </span>
 
                 <button
-                  onClick={() => alert(`Téléchargement simulé de la pièce "${doc.nom_fichier}" (${formatFileSize(doc.taille_ko)}).`)}
+                  onClick={() => showToast(`Téléchargement simulé de la pièce "${doc.nom_fichier}" (${formatFileSize(doc.taille_ko)}).`, 'info')}
                   className="flex items-center gap-1 text-emerald-700 font-semibold hover:text-emerald-900 transition-colors"
                 >
                   <Download className="w-3.5 h-3.5" />

@@ -54,10 +54,10 @@ export const PlanificationView: React.FC = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingTache, setEditingTache] = useState<TachePlanning | null>(null);
 
-  const todayStr = new Date().toISOString().split('T')[0];
-  const nextMonthStr = new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0];
+  const [todayStr] = useState(() => new Date().toISOString().split('T')[0]);
+  const [nextMonthStr] = useState(() => new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0]);
 
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState(() => ({
     titre: '',
     phase: PHASES_TRAVAUX[2],
     batiment_id: '',
@@ -71,7 +71,7 @@ export const PlanificationView: React.FC = () => {
     effectif_prevu: 8,
     jalon: false,
     observations: ''
-  });
+  }));
 
   const scopedChantierIds = useMemo(() => {
     if (selectedChantierId !== 'ALL') return [selectedChantierId];
@@ -122,9 +122,9 @@ export const PlanificationView: React.FC = () => {
   // Bornes temporelles pour le Gantt
   const ganttBounds = useMemo(() => {
     if (filteredTaches.length === 0) {
-      const start = new Date();
-      const end = new Date(Date.now() + 60 * 86400000);
-      return { minMs: start.getTime(), maxMs: end.getTime(), totalDays: 60 };
+      const startMs = new Date(todayStr).getTime();
+      const endMs = startMs + 60 * 86400000;
+      return { minMs: startMs, maxMs: endMs, totalDays: 60 };
     }
     const starts = filteredTaches.map(t => new Date(t.date_debut).getTime());
     const ends = filteredTaches.map(t => new Date(t.date_fin).getTime());
@@ -132,7 +132,7 @@ export const PlanificationView: React.FC = () => {
     const maxMs = Math.max(...ends, minMs + 7 * 86400000);
     const totalDays = Math.max(7, Math.ceil((maxMs - minMs) / 86400000));
     return { minMs, maxMs, totalDays };
-  }, [filteredTaches]);
+  }, [filteredTaches, todayStr]);
 
   // KPIs
   const stats = useMemo(() => {

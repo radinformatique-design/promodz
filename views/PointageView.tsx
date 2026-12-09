@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
+import { showToast } from '../lib/toast';
 import { PointageMensuelPanel } from '../components/PointageMensuelPanel';
 import { mergeAllPersonnelWithSiteUsers, getDayTypeInfo } from '../lib/pointageHelpers';
 import { 
@@ -289,7 +290,7 @@ export const PointageView: React.FC = () => {
   const handleSubmitDerogation = (e: React.FormEvent) => {
     e.preventDefault();
     if (!derogationMotif) {
-      alert('Veuillez indiquer le motif de la dérogation.');
+      showToast('Veuillez indiquer le motif de la dérogation.', 'error');
       return;
     }
 

@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
+import { showToast } from '../lib/toast';
 import {
   Scale,
   FileText,
@@ -157,7 +158,7 @@ export const JuridiqueView: React.FC = () => {
   const handleContratSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newContrat.titre || !newContrat.partie_prenante_nom) {
-      alert("Le titre du contrat et la partie prenante sont obligatoires.");
+      showToast('Le titre du contrat et la partie prenante sont obligatoires.', 'error');
       return;
     }
     const targetChantier = chantiers.find(c => c.id === newContrat.chantier_id);
@@ -199,7 +200,7 @@ export const JuridiqueView: React.FC = () => {
   const handleFoncierSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newFoncier.titre || !newFoncier.reference_officielle) {
-      alert("Titre et référence officielle requis.");
+      showToast('Titre et référence officielle requis.', 'error');
       return;
     }
     const targetChantier = chantiers.find(c => c.id === newFoncier.chantier_id);
@@ -236,7 +237,7 @@ export const JuridiqueView: React.FC = () => {
   const handleLitigeSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newLitige.titre_affaire || !newLitige.partie_adverse) {
-      alert("Titre de l'affaire et partie adverse requis.");
+      showToast("Titre de l'affaire et partie adverse requis.", 'error');
       return;
     }
     ajouterDossierLitige({

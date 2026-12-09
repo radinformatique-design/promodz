@@ -57,6 +57,7 @@ import { useApp } from '../context/AppContext';
 import { UserType, AuditAction, ModuleCode, PermissionAction, Utilisateur, RolePermission } from '../types/database';
 import { ACTIONS_LIST, MODULES_LIST, getAllRoleIdentifiers } from '../data/systemConstants';
 import { isUserGerant } from '../lib/modularPermissions';
+import { showToast } from '../lib/toast';
 import { productionSecurityService, BackupSnapshot } from '../services/productionSecurityService';
 
 const MODULE_ICONS: Record<ModuleCode, any> = {
@@ -295,7 +296,7 @@ export const AdministrationView: React.FC = () => {
       }
       setIsUserModalOpen(false);
     } catch (err: any) {
-      alert(err?.message || 'Erreur lors de la mise à jour du compte utilisateur.');
+      showToast((err as Error)?.message || 'Erreur lors de la mise à jour du compte utilisateur.', 'error');
     }
   };
 

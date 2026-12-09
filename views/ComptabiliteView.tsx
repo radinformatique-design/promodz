@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
+import { showToast } from '../lib/toast';
 import { 
   ReceiptText, 
   TrendingUp, 
@@ -452,7 +453,7 @@ export const ComptabiliteView: React.FC = () => {
     e.preventDefault();
     const m = parseFloat(newTrData.montant_dzd);
     if (!m || m <= 0 || !newTrData.libelle) {
-      alert("Veuillez saisir un libellé et un montant valide.");
+      showToast("Veuillez saisir un libellé et un montant valide.", 'error');
       return;
     }
 
@@ -488,7 +489,7 @@ export const ComptabiliteView: React.FC = () => {
     e.preventDefault();
     const ht = parseFloat(newClientFac.montant_ht_dzd);
     if (!ht || ht <= 0 || !newClientFac.client_nom) {
-      alert("Veuillez remplir le nom du client et le montant HT.");
+      showToast("Veuillez remplir le nom du client et le montant HT.", 'error');
       return;
     }
     const tva = parseFloat(newClientFac.montant_tva_dzd) || (ht * 0.19);
@@ -551,7 +552,7 @@ export const ComptabiliteView: React.FC = () => {
     });
 
     setShowG50Modal(false);
-    alert(`Déclaration G50 enregistrée avec succès. Montant total exigible : ${totalG50.toLocaleString()} DZD.`);
+    showToast(`Déclaration G50 enregistrée avec succès. Montant total exigible : ${totalG50.toLocaleString()} DZD.`, 'success');
   };
 
   const handleProcessPayment = (e: React.FormEvent) => {
@@ -560,10 +561,10 @@ export const ComptabiliteView: React.FC = () => {
 
     if (showPayModal.type === 'FOURNISSEUR') {
       payerFactureFournisseur(showPayModal.id, paymentFormData.compte_bancaire_id, paymentFormData.reference);
-      alert(`Règlement de la facture ${showPayModal.num} validé et débité du compte sélectionné.`);
+      showToast(`Règlement de la facture ${showPayModal.num} validé et débité du compte sélectionné.`, 'success');
     } else {
       payerFactureClient(showPayModal.id, paymentFormData.compte_bancaire_id, paymentFormData.reference);
-      alert(`Encaissement de la facture client ${showPayModal.num} enregistré avec succès.`);
+      showToast(`Encaissement de la facture client ${showPayModal.num} enregistré avec succès.`, 'success');
     }
 
     setShowPayModal(null);
@@ -572,7 +573,7 @@ export const ComptabiliteView: React.FC = () => {
   const handleCreateBankSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newBankData.nom_banque || !newBankData.rib) {
-      alert("Nom de banque et RIB 20 chiffres obligatoires.");
+      showToast("Nom de banque et RIB 20 chiffres obligatoires.", 'error');
       return;
     }
 
@@ -1325,9 +1326,8 @@ export const ComptabiliteView: React.FC = () => {
                   <button
                     onClick={() => {
                       const key = `${selectedClosureYear}-${String(selectedClosureMonth).padStart(2, '0')}`;
-                      if (confirm(`Voulez-vous déverrouiller la période comptable ${key} ?\nAttention : cela permettra la modification des pièces sur cette période.`)) {
-                        deverrouillerPeriodeComptable(key);
-                      }
+                      deverrouillerPeriodeComptable(key);
+                      showToast(`Période comptable ${key} déverrouillée pour supervision.`, 'info');
                     }}
                     className="flex items-center gap-2 px-4 py-2.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 rounded-xl text-xs font-extrabold transition-all shadow-xs"
                   >
@@ -1557,7 +1557,7 @@ export const ComptabiliteView: React.FC = () => {
                   const res = executerClotureMensuelle(selectedClosureYear, selectedClosureMonth, closureObservation);
                   setShowExecuteClosureModal(false);
                   setClosureObservation('');
-                  alert(res.message);
+                  showToast(res.message, res.success ? 'success' : 'error');
                 }}
                 className="px-5 py-2 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700 shadow-lg shadow-indigo-600/20 text-xs flex items-center gap-1.5"
               >

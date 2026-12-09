@@ -29,6 +29,7 @@ import { GerantView } from '../views/GerantView';
 import { ChefProjetView } from '../views/ChefProjetView';
 import { PlanificationView } from '../views/PlanificationView';
 import { ErrorBoundary } from '../components/ErrorBoundary';
+import { ToastContainer } from '../components/ToastContainer';
 import { ModuleCode } from '../types/database';
 import { isNavAllowedForUser } from '../lib/modularPermissions';
 
@@ -143,6 +144,7 @@ const AppContent: React.FC = () => {
 
       {/* Barre de navigation mobile inférieure (iPhone & Android) */}
       <MobileBottomNav />
+      <ToastContainer />
     </div>
   );
 };

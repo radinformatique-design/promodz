@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
+import { showToast } from '../lib/toast';
 import { JournalHistoriquePanel } from '../components/JournalHistoriquePanel';
 import { 
   Ruler, 
@@ -173,7 +174,7 @@ export const MetresView: React.FC = () => {
   const handleCreateMetreSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!metreForm.poste_id || !metreForm.structure_id || metreForm.quantite_executee <= 0) {
-      alert('Veuillez renseigner le poste, la structure et une quantité positive.');
+      showToast('Veuillez renseigner le poste, la structure et une quantité positive.', 'error');
       return;
     }
 
@@ -203,7 +204,7 @@ export const MetresView: React.FC = () => {
   const handleCreateLotSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!lotForm.code_lot || !lotForm.libelle) {
-      alert('Veuillez renseigner le code et le libellé du lot.');
+      showToast('Veuillez renseigner le code et le libellé du lot.', 'error');
       return;
     }
 
@@ -237,7 +238,7 @@ export const MetresView: React.FC = () => {
   const handleCreatePosteSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!posteForm.lot_id || !posteForm.code_article.trim() || !posteForm.designation.trim()) {
-      alert('Veuillez renseigner le lot, le code article et la désignation du poste.');
+      showToast('Veuillez renseigner le lot, le code article et la désignation du poste.', 'error');
       return;
     }
     ajouterPosteTravaux({

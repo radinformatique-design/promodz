@@ -22,6 +22,7 @@ import {
   Search
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { showToast } from '../lib/toast';
 import { NotificationType, ModuleCode } from '../types/database';
 import { isUserAdmin, isNotificationRelevantForUser } from '../lib/modularPermissions';
 
@@ -135,7 +136,7 @@ export const NotificationsView: React.FC = () => {
   const handleConfirmValidation = () => {
     if (!validationModal) return;
     if (validationModal.decision === 'REFUSER' && !validationMotif.trim()) {
-      alert('Veuillez spécifier le motif du refus pour information du chantier et des services centraux.');
+      showToast('Veuillez spécifier le motif du refus pour information du chantier et des services centraux.', 'error');
       return;
     }
     const res = traiterValidationNotificationDirection(

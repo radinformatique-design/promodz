@@ -327,6 +327,9 @@ model Employe {
   salaire_base_dzd     Decimal  @default(0) @db.Decimal(12, 2) @map("salaire_base_dzd")
   num_securite_sociale String?  @map("num_securite_sociale")
   chantier_actuel_id   String?  @map("chantier_actuel_id")
+  batiment_id          String?  @map("batiment_id")
+  batiment_nom         String?  @map("batiment_nom")
+  date_affectation_batiment String? @map("date_affectation_batiment")
   statut               String   @default("ACTIF")
   telephone            String?
   adresse              String?
@@ -512,6 +515,33 @@ model LotTravaux {
 
   @@unique([chantier_id, code_lot])
   @@map("technique_lots")
+}
+
+model TachePlanning {
+  id               String   @id @default(uuid())
+  chantier_id      String   @map("chantier_id")
+  chantier_nom     String?  @map("chantier_nom")
+  batiment_id      String?  @map("batiment_id")
+  batiment_nom     String?  @map("batiment_nom")
+  lot_id           String?  @map("lot_id")
+  lot_libelle      String?  @map("lot_libelle")
+  titre            String
+  phase            String
+  date_debut       String   @map("date_debut")
+  date_fin         String   @map("date_fin")
+  avancement_pct   Int      @default(0) @map("avancement_pct")
+  statut           String   @default("PLANIFIEE")
+  priorite         String   @default("NORMALE")
+  responsable_nom  String?  @map("responsable_nom")
+  effectif_prevu   Int?     @map("effectif_prevu")
+  jalon            Boolean  @default(false)
+  observations     String?
+  cree_par_id      String?  @map("cree_par_id")
+  cree_par_nom     String?  @map("cree_par_nom")
+  created_at       DateTime @default(now()) @map("created_at")
+  updated_at       DateTime @updatedAt @map("updated_at")
+
+  @@map("taches_planning")
 }
 
 model MaterielEngin {

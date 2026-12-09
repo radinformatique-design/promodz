@@ -194,8 +194,8 @@ export const RHView: React.FC = () => {
     } else {
       const tranche1 = (38000 - 30000) * 0.20; // 1600 DZD
       const tranche2 = (assietteIRG - 38000) * 0.30;
-      let irgBrut = tranche1 + tranche2;
-      let abattement = Math.min(1500, Math.max(1000, irgBrut * 0.40));
+      const irgBrut = tranche1 + tranche2;
+      const abattement = Math.min(1500, Math.max(1000, irgBrut * 0.40));
       irgCalcule = Math.max(0, Math.round(irgBrut - abattement));
     }
 

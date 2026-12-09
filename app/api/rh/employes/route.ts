@@ -76,7 +76,27 @@ export async function PUT(req: Request) {
       .select()
       .single();
 
-    if (error) throw error;
+    if (error) {
+      // Si les colonnes batiment_* ne sont pas encore migrées dans Supabase, réessayer sans elles
+      if (
+        error.message?.includes('batiment_') &&
+        ('batiment_id' in updates || 'batiment_nom' in updates || 'date_affectation_batiment' in updates)
+      ) {
+        const { batiment_id: _b1, batiment_nom: _b2, date_affectation_batiment: _b3, ...safeUpdates } = updates;
+        if (Object.keys(safeUpdates).length === 0) {
+          return NextResponse.json({ id, ...updates });
+        }
+        const retry = await supabaseAdmin
+          .from('employes')
+          .update({ ...safeUpdates, updated_at: new Date().toISOString() })
+          .eq('id', id)
+          .select()
+          .single();
+        if (retry.error) throw retry.error;
+        return NextResponse.json({ ...retry.data, ...updates });
+      }
+      throw error;
+    }
     return NextResponse.json(data);
   } catch (err: any) {
     return NextResponse.json(

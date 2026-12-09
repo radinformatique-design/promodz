@@ -576,6 +576,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           setControlesCTC(data.controlesCTC ?? []);
           setPlansBET(data.plansBET ?? []);
           setSituationsTravaux(data.situationsTravaux ?? []);
+          if (Array.isArray(data.tachesPlanning) && data.tachesPlanning.length > 0) {
+            setTachesPlanning(data.tachesPlanning);
+          }
           setFacturesClients(data.facturesClients ?? []);
           setTransactions(data.transactions ?? []);
           setDeclarationsFiscales(data.declarationsFiscales ?? []);
@@ -4293,6 +4296,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       id: `pos-${Date.now()}`
     };
     setPostesTravaux(prev => [...prev, newPoste]);
+    fetch('/api/technique/postes-travaux', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify(newPoste)
+    }).catch(() => {});
     logOperation('CREATION', 'TECHNIQUE', 'postes_travaux', newPoste.id, `Création du poste ${newPoste.code_article} - ${newPoste.designation}`);
     return newPoste;
   };
@@ -4448,6 +4457,18 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       emp.chantier_actuel_id
     );
 
+    fetch('/api/rh/employes', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({
+        id: employeId,
+        batiment_id: batimentId || null,
+        batiment_nom: batimentNom || null,
+        date_affectation_batiment: dateStr
+      })
+    }).catch(() => {});
+
     return {
       success: true,
       message: `${emp.prenom} ${emp.nom} affecté(e) à "${batimentNom}" avec succès.`
@@ -4466,6 +4487,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       libelle: libelle.trim()
     };
     setStructuresChantier(prev => [...prev, newStruct]);
+    fetch('/api/technique/structures', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify(newStruct)
+    }).catch(() => {});
     logOperation('CREATION', 'CHEF_PROJET', 'structures_chantier', newStruct.id, `Création de la structure "${newStruct.libelle}" (${type})`, chantierId);
     return newStruct;
   };
@@ -4517,6 +4544,17 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           : d
       )
     );
+
+    fetch('/api/approvisionnements/demandes', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({
+        id: daId,
+        statut: nextStatut,
+        historique_validations: [...da.historique_validations, newHist]
+      })
+    }).catch(() => {});
 
     // Marquer l'éventuelle notification Chef de Projet comme traitée
     setNotifications(prev =>
@@ -4596,6 +4634,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       updated_at: nowIso
     };
     setTachesPlanning(prev => [newTache, ...prev]);
+    fetch('/api/technique/planning', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify(newTache)
+    }).catch(() => {});
     logOperation('CREATION', 'PLANIFICATION', 'taches_planning', newTache.id, `Ajout tâche planning "${newTache.titre}" (${newTache.date_debut} -> ${newTache.date_fin})`, newTache.chantier_id);
     return newTache;
   };
@@ -4605,11 +4649,21 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     setTachesPlanning(prev =>
       prev.map(t => (t.id === id ? { ...t, ...updates, updated_at: nowIso } : t))
     );
+    fetch('/api/technique/planning', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ id, ...updates })
+    }).catch(() => {});
     logOperation('MODIFICATION', 'PLANIFICATION', 'taches_planning', id, `Mise à jour tâche planning ${id}`);
   };
 
   const supprimerTachePlanning = (id: string) => {
     setTachesPlanning(prev => prev.filter(t => t.id !== id));
+    fetch(`/api/technique/planning?id=${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      credentials: 'include'
+    }).catch(() => {});
     logOperation('SUPPRESSION', 'PLANIFICATION', 'taches_planning', id, `Suppression tâche planning ${id}`);
   };
 

@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
+import { showToast } from '../lib/toast';
 import { JournalHistoriquePanel } from '../components/JournalHistoriquePanel';
 import { 
   HardHat, 
@@ -88,7 +89,7 @@ export const SuiviTravauxView: React.FC = () => {
   const [bsRefusMotif, setBsRefusMotif] = useState('');
 
   // Formulaire Demande d'Achat (DA)
-  const [daForm, setDaForm] = useState({
+  const [daForm, setDaForm] = useState(() => ({
     designation_produit: '',
     famille_article: 'MATERIAUX_GROS_OEUVRE',
     quantite_demandee: 1,
@@ -97,7 +98,7 @@ export const SuiviTravauxView: React.FC = () => {
     justification: '',
     date_besoin_chantier: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
     estimation_budget_dzd: 0
-  });
+  }));
   const [selectedRapportForDetail, setSelectedRapportForDetail] = useState<RapportChantier | null>(null);
   const [selectedMetreForDetail, setSelectedMetreForDetail] = useState<MetreVérification | null>(null);
 
@@ -208,7 +209,7 @@ export const SuiviTravauxView: React.FC = () => {
   const handleCreateRapportSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!rapportForm.activites_realisees) {
-      alert('Veuillez renseigner les activités exécutées.');
+      showToast('Veuillez renseigner les activités exécutées.', 'error');
       return;
     }
 
@@ -247,7 +248,7 @@ export const SuiviTravauxView: React.FC = () => {
   const handleCreateCTCSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!ctcForm.numero_pv || !ctcForm.ouvrage_concerne) {
-      alert('Veuillez renseigner le N° de PV et l’ouvrage inspecté.');
+      showToast('Veuillez renseigner le N° de PV et l’ouvrage inspecté.', 'error');
       return;
     }
 
@@ -287,7 +288,7 @@ export const SuiviTravauxView: React.FC = () => {
     e.preventDefault();
     const targetChantierId = currentChantier?.id || (selectedChantierId !== 'ALL' ? selectedChantierId : (currentUser?.chantiers_assignes?.[0] || allChantiers[0]?.id));
     if (!targetChantierId) {
-      alert('Veuillez sélectionner un chantier spécifique pour émettre une demande d’achat.');
+      showToast('Veuillez sélectionner un chantier spécifique pour émettre une demande d’achat.', 'error');
       return;
     }
     const res = creerDemandeAchat({
@@ -317,7 +318,7 @@ export const SuiviTravauxView: React.FC = () => {
       setDaFeedback('Demande d’achat émise avec succès ! Elle a été transmise à la comptabilité pour visa budgétaire.');
       setTimeout(() => setDaFeedback(null), 6000);
     } else {
-      alert(res.message);
+      showToast(res.message, res.success ? 'success' : 'error');
     }
   };
 
