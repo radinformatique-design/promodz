@@ -11,12 +11,21 @@ export interface ApiSessionPayload {
   exp: number;
 }
 
+let warnedDevSecret = false;
+
 function getAuthSecret(): string {
-  return (
-    process.env.AUTH_SECRET ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    'batiprom-dev-fallback-secret-change-in-prod'
-  );
+  const secret = process.env.AUTH_SECRET;
+  if (secret && secret.length >= 16) return secret;
+
+  if (process.env.NODE_ENV === 'production') {
+    // En production, on refuse de signer/vérifier avec un secret absent ou trop faible.
+    throw new Error('AUTH_SECRET manquant ou trop court (16 caractères minimum). Définissez-le dans les variables d’environnement.');
+  }
+  if (!warnedDevSecret) {
+    warnedDevSecret = true;
+    console.warn('[Auth] AUTH_SECRET non défini : secret de développement utilisé (jamais en production).');
+  }
+  return 'batiprom-dev-only-secret-not-for-production';
 }
 
 export function createSignedSessionToken(payload: Omit<ApiSessionPayload, 'exp'>, ttlHours = 12): string {
@@ -34,7 +43,12 @@ export function verifySignedSessionToken(token: string | undefined | null): ApiS
   const [encoded, sig] = token.split('.');
   if (!encoded || !sig) return null;
 
-  const expectedSig = crypto.createHmac('sha256', getAuthSecret()).update(encoded).digest('base64url');
+  let expectedSig: string;
+  try {
+    expectedSig = crypto.createHmac('sha256', getAuthSecret()).update(encoded).digest('base64url');
+  } catch {
+    return null;
+  }
   const sigBuf = Buffer.from(sig);
   const expectedBuf = Buffer.from(expectedSig);
   if (sigBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(sigBuf, expectedBuf)) {
@@ -57,7 +71,12 @@ export function parseCookies(cookieHeader: string | null): Record<string, string
     const idx = part.indexOf('=');
     if (idx > -1) {
       const key = part.slice(0, idx).trim();
-      const val = decodeURIComponent(part.slice(idx + 1).trim());
+      let val = part.slice(idx + 1).trim();
+      try {
+        val = decodeURIComponent(val);
+      } catch {
+        /* valeur brute conservée */
+      }
       result[key] = val;
     }
   });
@@ -78,4 +97,14 @@ export async function requireApiSession(req: Request): Promise<NextResponse | nu
     );
   }
   return null;
+}
+
+export function sessionCookieOptions(maxAgeSeconds = 12 * 3600) {
+  return {
+    httpOnly: true,
+    sameSite: 'lax' as const,
+    secure: process.env.NODE_ENV === 'production',
+    path: '/',
+    maxAge: maxAgeSeconds
+  };
 }

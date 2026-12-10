@@ -36,8 +36,8 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ isOpen
       return;
     }
 
-    if (!newPassword || newPassword.length < 6) {
-      setErrorMessage('Le nouveau mot de passe doit comporter au moins 6 caractères.');
+    if (!newPassword || newPassword.length < 8) {
+      setErrorMessage('Le nouveau mot de passe doit comporter au moins 8 caractères.');
       return;
     }
 
@@ -148,7 +148,7 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ isOpen
                 type={showNew ? 'text' : 'password'}
                 required
                 minLength={6}
-                placeholder="Au moins 6 caractères"
+                placeholder="Au moins 8 caractères"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 className="w-full pl-3 pr-9 py-2 rounded-xl border border-slate-200 focus:outline-emerald-500 bg-slate-50 focus:bg-white text-xs"
@@ -194,7 +194,7 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ isOpen
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
               <span>Règles de sécurité BatiProm :</span>
             </div>
-            <p>• Minimum 6 caractères (recommandé : 8+ avec chiffres et lettres).</p>
+            <p>• Minimum 8 caractères (recommandé : 8+ avec chiffres et lettres).</p>
             <p>• La modification est effective immédiatement pour votre session et vos prochaines connexions.</p>
           </div>
 
@@ -210,7 +210,7 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ isOpen
 
             <button
               type="submit"
-              disabled={isSubmitting || !currentPassword || !newPassword || newPassword.length < 6}
+              disabled={isSubmitting || !currentPassword || !newPassword || newPassword.length < 8}
               className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-md shadow-emerald-600/20 disabled:opacity-50 disabled:cursor-not-allowed transition"
             >
               <Lock className="w-3.5 h-3.5" />

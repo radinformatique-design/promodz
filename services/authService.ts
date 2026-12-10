@@ -24,28 +24,6 @@ import {
   getAllRoleIdentifiers
 } from '../data/systemConstants';
 
-// Default initial system password for administrative setup
-const DEFAULT_SYSTEM_PASSWORD = 'password123';
-const USER_PASSWORDS: Record<string, string> = {};
-
-function loadSavedPasswords(): Record<string, string> {
-  if (typeof window !== 'undefined' && window.localStorage) {
-    try {
-      const saved = localStorage.getItem('batiprom_user_passwords');
-      if (saved) return JSON.parse(saved);
-    } catch (e) {}
-  }
-  return {};
-}
-
-function savePasswordsToStorage(passwords: Record<string, string>) {
-  if (typeof window !== 'undefined' && window.localStorage) {
-    try {
-      localStorage.setItem('batiprom_user_passwords', JSON.stringify(passwords));
-    } catch (e) {}
-  }
-}
-
 function loadSavedRolePermissions(): RolePermission[] | null {
   if (typeof window !== 'undefined' && window.localStorage) {
     try {
@@ -122,69 +100,75 @@ export class AuthService {
   // 1. AUTHENTIFICATION & SESSIONS
   // ==========================================
 
+  /**
+   * Connexion : le mot de passe est vérifié UNIQUEMENT par le serveur (/api/auth/login),
+   * qui pose le cookie de session HTTP-only. Fonctionne donc depuis n'importe quel navigateur.
+   */
   public async login(
     email: string,
     passwordAttempt: string,
     deviceInfo: string = 'Navigateur Web'
   ): Promise<{ success: boolean; user?: Utilisateur; token?: string; error?: string }> {
-    const cleanEmail = email.trim().toLowerCase();
-    const user = this.users.find(u => u.email.toLowerCase() === cleanEmail);
-
-    if (!user) {
-      return { success: false, error: 'Identifiants invalides (email introuvable).' };
-    }
-
-    if (user.statut === 'DESACTIVE') {
-      return { success: false, error: 'Compte désactivé. Veuillez contacter l’administrateur.' };
-    }
-
-    if (user.statut === 'SUSPENDU') {
-      return { success: false, error: 'Compte temporairement suspendu pour des raisons de sécurité.' };
-    }
-
-    // Vérification mot de passe
-    const expectedPassword = this.getUserPassword(cleanEmail);
-    if (passwordAttempt !== expectedPassword) {
-      return { success: false, error: 'Mot de passe erroné.' };
-    }
-
-    // Création session sécurisée
-    const token = `jwt_${user.type.toLowerCase()}_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
-    const newSession: UserSession = {
-      id: `sess-${Date.now()}`,
-      user_id: user.id,
-      token,
-      ip_address: '197.200.12.94',
-      device_info: deviceInfo,
-      created_at: new Date().toISOString(),
-      expires_at: new Date(Date.now() + 12 * 3600 * 1000).toISOString(), // 12 heures
-      is_revoked: false,
-      last_activity: new Date().toISOString()
-    };
-
-    this.sessions.unshift(newSession);
-    this.currentSessionToken = token;
-    this.currentAuthenticatedUser = user;
-
-    // Mise à jour date dernier accès
-    user.dernier_acces = new Date().toISOString();
-
-    // Synchroniser le cookie de session HTTP-only côté serveur
-    if (typeof window !== 'undefined') {
-      fetch('/api/auth/login', {
+    let resp: Response;
+    try {
+      resp = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({
-          email: user.email,
-          userId: user.id,
-          roleId: user.role_id,
-          type: user.type
-        })
-      }).catch(() => {});
+        body: JSON.stringify({ email: email.trim(), password: passwordAttempt })
+      });
+    } catch {
+      return { success: false, error: 'Impossible de joindre le serveur. Vérifiez votre connexion.' };
     }
 
+    let json: { user?: Utilisateur; error?: string } = {};
+    try {
+      json = await resp.json();
+    } catch {
+      /* réponse non JSON */
+    }
+    if (!resp.ok || !json.user) {
+      return { success: false, error: json.error || 'Échec de l’authentification.' };
+    }
+
+    const user = this.mergeServerUser(json.user);
+    const token = `session_${user.type.toLowerCase()}_${Date.now()}`;
+    this.sessions.unshift({
+      id: `sess-${Date.now()}`,
+      user_id: user.id,
+      token,
+      ip_address: '',
+      device_info: deviceInfo,
+      created_at: new Date().toISOString(),
+      expires_at: new Date(Date.now() + 12 * 3600 * 1000).toISOString(),
+      is_revoked: false,
+      last_activity: new Date().toISOString()
+    });
+    this.currentSessionToken = token;
+    this.currentAuthenticatedUser = user;
     return { success: true, user, token };
+  }
+
+  /** Insère/actualise l'utilisateur renvoyé par le serveur dans la liste locale. */
+  private mergeServerUser(serverUser: Utilisateur): Utilisateur {
+    const user: Utilisateur = {
+      ...serverUser,
+      chantiers_assignes: serverUser.chantiers_assignes || []
+    };
+    const idx = this.users.findIndex(
+      u => u.id === user.id || u.email.toLowerCase() === user.email.toLowerCase()
+    );
+    if (idx >= 0) this.users[idx] = user;
+    else this.users.unshift(user);
+    return user;
+  }
+
+  /** Restaure la session (rechargement de page) sans nouvelle saisie de mot de passe. */
+  public restoreSession(serverUser: Utilisateur): Utilisateur {
+    const user = this.mergeServerUser(serverUser);
+    this.currentAuthenticatedUser = user;
+    this.currentSessionToken = `session_restored_${Date.now()}`;
+    return user;
   }
 
   public logout(): void {
@@ -205,29 +189,19 @@ export class AuthService {
     return this.currentAuthenticatedUser;
   }
 
+  /**
+   * Bascule d'affichage (sélecteur de profil de démonstration) : purement visuelle,
+   * elle ne crée AUCUNE session serveur. Les appels API restent faits avec la
+   * session réelle de la personne connectée.
+   */
   public setAuthenticatedUser(user: Utilisateur): void {
     this.currentAuthenticatedUser = user;
-    // Crée une session si inexistante
-    const token = `jwt_sim_${user.type.toLowerCase()}_${Date.now()}`;
-    this.currentSessionToken = token;
-    if (typeof window !== 'undefined') {
-      fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({
-          email: user.email,
-          userId: user.id,
-          roleId: user.role_id,
-          type: user.type
-        })
-      }).catch(() => {});
-    }
+    this.currentSessionToken = `ui_switch_${user.type.toLowerCase()}_${Date.now()}`;
     this.sessions.unshift({
       id: `sess-${Date.now()}`,
       user_id: user.id,
-      token,
-      ip_address: '197.200.12.94',
+      token: this.currentSessionToken,
+      ip_address: '',
       device_info: 'Session Simulée (UI Switcher)',
       created_at: new Date().toISOString(),
       expires_at: new Date(Date.now() + 12 * 3600 * 1000).toISOString(),
@@ -247,69 +221,6 @@ export class AuthService {
       return true;
     }
     return false;
-  }
-
-  public getUserPassword(email: string): string {
-    const cleanEmail = email.trim().toLowerCase();
-    const storage = loadSavedPasswords();
-    return storage[cleanEmail] || USER_PASSWORDS[cleanEmail] || DEFAULT_SYSTEM_PASSWORD;
-  }
-
-  public changePassword(
-    email: string,
-    currentPasswordAttempt: string,
-    newPasswordAttempt: string
-  ): { success: boolean; error?: string; message?: string } {
-    const cleanEmail = email.trim().toLowerCase();
-    const user = this.users.find(u => u.email.toLowerCase() === cleanEmail);
-    if (!user) {
-      return { success: false, error: 'Utilisateur introuvable.' };
-    }
-
-    const currentSaved = this.getUserPassword(cleanEmail);
-    if (currentPasswordAttempt !== currentSaved) {
-      return { success: false, error: 'L’ancien mot de passe saisi est incorrect.' };
-    }
-
-    if (!newPasswordAttempt || newPasswordAttempt.length < 6) {
-      return { success: false, error: 'Le nouveau mot de passe doit comporter au moins 6 caractères.' };
-    }
-
-    if (newPasswordAttempt === currentSaved) {
-      return { success: false, error: 'Le nouveau mot de passe doit être différent de l’ancien.' };
-    }
-
-    const storage = loadSavedPasswords();
-    storage[cleanEmail] = newPasswordAttempt;
-    USER_PASSWORDS[cleanEmail] = newPasswordAttempt;
-    savePasswordsToStorage(storage);
-    user.must_change_password = false;
-
-    return {
-      success: true,
-      message: `Votre mot de passe a été modifié avec succès.`
-    };
-  }
-
-  public resetPassword(email: string, newPassword?: string): { success: boolean; message: string; tempPassword?: string } {
-    const cleanEmail = email.trim().toLowerCase();
-    const user = this.users.find(u => u.email.toLowerCase() === cleanEmail);
-    if (!user) {
-      return { success: false, message: 'Aucun utilisateur trouvé avec cette adresse email.' };
-    }
-
-    const generatedPassword = newPassword || `BatiProm@${Math.floor(1000 + Math.random() * 9000)}`;
-    const storage = loadSavedPasswords();
-    storage[cleanEmail] = generatedPassword;
-    USER_PASSWORDS[cleanEmail] = generatedPassword;
-    savePasswordsToStorage(storage);
-    user.must_change_password = true;
-
-    return {
-      success: true,
-      message: `Le mot de passe a été réinitialisé avec succès pour ${user.prenom} ${user.nom}.`,
-      tempPassword: generatedPassword
-    };
   }
 
   // ==========================================
@@ -514,23 +425,12 @@ export class AuthService {
       updated_at: new Date().toISOString()
     };
 
-    USER_PASSWORDS[cleanEmail] = userData.initialPassword || DEFAULT_SYSTEM_PASSWORD;
     this.users.push(newUser);
     return newUser;
   }
 
-  public registerExternalUserWithPassword(user: Utilisateur, password: string): void {
-    const cleanEmail = user.email.trim().toLowerCase();
-    const existingIdx = this.users.findIndex(u => u.id === user.id || u.email.toLowerCase() === cleanEmail);
-    if (existingIdx >= 0) {
-      this.users[existingIdx] = user;
-    } else {
-      this.users.unshift(user);
-    }
-    USER_PASSWORDS[cleanEmail] = password;
-    const storage = loadSavedPasswords();
-    storage[cleanEmail] = password;
-    savePasswordsToStorage(storage);
+  public registerExternalUser(user: Utilisateur): void {
+    this.mergeServerUser(user);
   }
 
   public updateUser(id: string, updates: Partial<Utilisateur>): Utilisateur {
@@ -562,16 +462,6 @@ export class AuthService {
         throw new Error(`L'adresse email "${newEmail}" est déjà utilisée par ${duplicate.prenom} ${duplicate.nom}.`);
       }
 
-      const oldEmail = user.email.toLowerCase();
-      if (oldEmail !== newEmail) {
-        // Migrer le mot de passe stocké vers la nouvelle adresse email
-        const storage = loadSavedPasswords();
-        if (storage[oldEmail]) {
-          storage[newEmail] = storage[oldEmail];
-          delete storage[oldEmail];
-          savePasswordsToStorage(storage);
-        }
-      }
       normalizedUpdates.email = newEmail;
     }
 
@@ -608,7 +498,6 @@ export class AuthService {
     });
 
     this.users = this.users.filter(u => u.id !== id);
-    delete USER_PASSWORDS[user.email.toLowerCase()];
 
     return { success: true, message: `L'utilisateur ${user.prenom} ${user.nom} a été supprimé.` };
   }
@@ -627,6 +516,16 @@ export class AuthService {
 
   public getRolePermissions(): RolePermission[] {
     return [...this.rolePermissions];
+  }
+
+  /** Remplace la matrice par celle enregistrée en base (source de vérité, partagée entre navigateurs). */
+  public setRolePermissionsFromServer(matrix: RolePermission[]): void {
+    const savedSet = new Set(matrix.map(p => `${p.role_id}::${p.permission_id}`));
+    const missingSystemPerms = SYSTEM_ROLE_PERMISSIONS.filter(
+      sp => !savedSet.has(`${sp.role_id}::${sp.permission_id}`) && sp.role_id.toLowerCase().includes('admin')
+    );
+    this.rolePermissions = [...matrix, ...missingSystemPerms];
+    saveRolePermissionsToStorage(this.rolePermissions);
   }
 
   public updateRolePermission(roleId: string, permissionId: string, grant: boolean): void {

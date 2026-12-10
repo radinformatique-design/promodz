@@ -15,6 +15,8 @@ services:
         value: "BatiProm Algérie - ERP Promotion Immobilière"
       - key: NEXT_PUBLIC_APP_URL
         sync: false
+      - key: AUTH_SECRET
+        generateValue: true
       - key: DATABASE_URL
         sync: false
       - key: DIRECT_URL

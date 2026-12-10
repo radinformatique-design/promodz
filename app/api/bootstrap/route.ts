@@ -5,6 +5,9 @@
  */
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
+import { stripSensitive, getUserFromSession } from '@/lib/serverAuth';
+import { getSessionFromRequest } from '@/lib/apiAuth';
+import { scopeBootstrapData } from '@/lib/bootstrapScope';
 
 async function fetchTable(table: string, orderBy?: string) {
   try {
@@ -22,7 +25,7 @@ async function fetchTable(table: string, orderBy?: string) {
   }
 }
 
-export async function GET() {
+async function buildBootstrap() {
   try {
     // Test de connexion
     const { data: testData, error: testError } = await supabaseAdmin
@@ -143,7 +146,7 @@ export async function GET() {
       source: 'database',
       message: 'Données chargées depuis Supabase.',
       data: {
-        utilisateurs: utilisateurs ?? [],
+        utilisateurs: (utilisateurs ?? []).map((u: Record<string, unknown>) => stripSensitive(u)),
         roles: roles ?? [],
         entreprise: entreprises?.[0] ?? null,
         chantiers: chantiers ?? [],
@@ -279,4 +282,25 @@ export async function GET() {
       message: `Erreur de connexion: ${error?.message}`,
     }, { status: 503 });
   }
+}
+
+export async function GET(req: Request) {
+  const session = getSessionFromRequest(req);
+  if (!session) return NextResponse.json({ error: 'Non authentifié.' }, { status: 401 });
+
+  const user = await getUserFromSession(session);
+  if (!user || (user.statut && user.statut !== 'ACTIF')) {
+    return NextResponse.json({ error: 'Session invalide.' }, { status: 401 });
+  }
+
+  const res = await buildBootstrap();
+  if (!res.ok) return res;
+  const payload = (await res.json()) as { source?: string; data?: Record<string, unknown> };
+  if (payload.data) {
+    payload.data = scopeBootstrapData(payload.data, {
+      type: user.type,
+      chantiers_assignes: (user.chantiers_assignes as string[] | null) ?? []
+    });
+  }
+  return NextResponse.json(payload);
 }

@@ -21,7 +21,7 @@ import {
 import { useApp } from '../context/AppContext';
 
 export const LoginView: React.FC = () => {
-  const { login, setupInitialAdmin, resetUserPassword, entreprise, theme, toggleTheme } = useApp();
+  const { login, setupInitialAdmin, entreprise, theme, toggleTheme } = useApp();
 
   const [hasAdmin, setHasAdmin] = useState<boolean | null>(null);
   const [email, setEmail] = useState('');
@@ -57,8 +57,8 @@ export const LoginView: React.FC = () => {
   const handleSetupAdminSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
-    if (setupForm.password.length < 6) {
-      setErrorMessage('Le mot de passe doit contenir au moins 6 caractères.');
+    if (setupForm.password.length < 8) {
+      setErrorMessage('Le mot de passe doit contenir au moins 8 caractères.');
       return;
     }
     if (setupForm.password !== setupForm.confirmPassword) {
@@ -113,12 +113,13 @@ export const LoginView: React.FC = () => {
     e.preventDefault();
     if (!resetEmail) return;
 
-    const res = resetUserPassword(resetEmail);
-    if (res.success) {
-      setResetSuccessMessage(`${res.message} Nouveau mot de passe temporaire : ${res.tempPassword}`);
-    } else {
-      setErrorMessage(res.message);
-    }
+    // Sécurité : un mot de passe ne peut plus être réinitialisé sans authentification.
+    // La réinitialisation est réservée aux administrateurs (module Administration).
+    setErrorMessage(null);
+    setResetSuccessMessage(
+      'Pour des raisons de sécurité, la réinitialisation est effectuée par un administrateur. ' +
+        'Contactez-le en lui indiquant votre adresse email : il vous remettra un mot de passe temporaire.'
+    );
   };
 
   return (
@@ -267,7 +268,7 @@ export const LoginView: React.FC = () => {
                     minLength={6}
                     value={setupForm.password}
                     onChange={e => setSetupForm({ ...setupForm, password: e.target.value })}
-                    placeholder="Min. 6 caractères"
+                    placeholder="Min. 8 caractères"
                     className="block w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"
                   />
                 </div>

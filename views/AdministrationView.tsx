@@ -239,7 +239,7 @@ export const AdministrationView: React.FC = () => {
     type: 'CHANTIER' as UserType,
     role_id: 'role-ct',
     chantiers_assignes: [] as string[],
-    initialPassword: 'password123'
+    initialPassword: ''
   });
 
   const handleOpenCreateUser = () => {
@@ -253,7 +253,7 @@ export const AdministrationView: React.FC = () => {
       type: 'CHANTIER',
       role_id: 'role-ct',
       chantiers_assignes: [allChantiers[0]?.id || 'cht-001'],
-      initialPassword: 'password123'
+      initialPassword: ''
     });
     setIsUserModalOpen(true);
   };
@@ -340,9 +340,9 @@ export const AdministrationView: React.FC = () => {
     setIsResetPasswordModalOpen(true);
   };
 
-  const handleExecuteResetPassword = () => {
+  const handleExecuteResetPassword = async () => {
     if (!targetResetUser) return;
-    const res = resetUserPassword(targetResetUser.email);
+    const res = await resetUserPassword(targetResetUser.email);
     if (res.success) {
       setResetFeedback(`Nouveau mot de passe temporaire généré : ${res.tempPassword}`);
     } else {

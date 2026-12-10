@@ -381,8 +381,8 @@ export const ParametresView: React.FC = () => {
       showNotification('Veuillez renseigner votre mot de passe actuel.', true);
       return;
     }
-    if (secNewPassword.length < 6) {
-      showNotification('Le nouveau mot de passe doit comporter au moins 6 caractères.', true);
+    if (secNewPassword.length < 8) {
+      showNotification('Le nouveau mot de passe doit comporter au moins 8 caractères.', true);
       return;
     }
     if (secNewPassword !== secConfirmPassword) {
@@ -1298,7 +1298,7 @@ export const ParametresView: React.FC = () => {
                     minLength={6}
                     value={secNewPassword}
                     onChange={(e) => setSecNewPassword(e.target.value)}
-                    placeholder="Minimum 6 caractères"
+                    placeholder="Minimum 8 caractères"
                     className="w-full px-3.5 py-2.5 pr-10 border border-slate-200 rounded-lg text-xs font-mono focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-hidden transition-all"
                   />
                   <button
@@ -1406,7 +1406,7 @@ export const ParametresView: React.FC = () => {
                 Recommandations de sécurité
               </h4>
               <ul className="list-disc list-inside space-y-1 text-[11px] text-emerald-800 mt-2">
-                <li>Au moins 6 caractères (8 recommandés).</li>
+                <li>Au moins 8 caractères.</li>
                 <li>Mélangez lettres, chiffres et symboles.</li>
                 <li>Ne partagez jamais vos identifiants BatiProm-DZ.</li>
                 <li>En cas de déconnexion, réutilisez ce nouveau mot de passe.</li>

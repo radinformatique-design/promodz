@@ -59,7 +59,16 @@ const navToModule: Record<string, ModuleCode> = {
 };
 
 const AppContent: React.FC = () => {
-  const { isAuthenticated, activeNav, securityViolation, currentUser, verifyAccess, rolePermissions } = useApp();
+  const { isAuthenticated, authChecking, activeNav, securityViolation, currentUser, verifyAccess, rolePermissions } = useApp();
+
+  // Vérification de la session (cookie) au chargement : évite un flash de l'écran de connexion
+  if (authChecking && !isAuthenticated) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-[#020617] text-slate-500 text-sm">
+        Chargement…
+      </div>
+    );
+  }
 
   // Si l'utilisateur n'est pas connecté, afficher la page de connexion sécurisée
   if (!isAuthenticated) {

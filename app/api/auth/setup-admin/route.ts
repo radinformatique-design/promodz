@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { ROLE_CODE_TO_UUID } from '@/data/systemConstants';
+import { hashPassword, validatePasswordPolicy } from '@/lib/password';
+import { setCredentials, stripSensitive } from '@/lib/serverAuth';
 
 const ADMIN_ROLE_UUID = ROLE_CODE_TO_UUID.ADMINISTRATEUR; // 'e1765d0a-e4f1-6f94-9f3c-d757a576d60e'
 
@@ -49,9 +51,10 @@ export async function POST(req: Request) {
     const telephone = (body.telephone || '+213 550 00 00 00').trim();
     const password = body.password || '';
 
-    if (!nom || !prenom || !email || password.length < 6) {
+    const policyError = validatePasswordPolicy(password);
+    if (!nom || !prenom || !email || !email.includes('@') || policyError) {
       return NextResponse.json(
-        { error: 'Nom, prénom, email valide et mot de passe (min 6 caractères) sont obligatoires.' },
+        { error: policyError || 'Nom, prénom et email valide sont obligatoires.' },
         { status: 400 }
       );
     }
@@ -119,7 +122,17 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: insertErr.message }, { status: 400 });
     }
 
-    return NextResponse.json({ success: true, user }, { status: 201 });
+    const credErr = await setCredentials(user.id, await hashPassword(password), false);
+    if (credErr) {
+      // Pas de compte sans mot de passe : on annule la création
+      await supabaseAdmin.from('utilisateurs').delete().eq('id', user.id);
+      return NextResponse.json(
+        { error: 'Création impossible : table user_credentials absente ? Exécutez prisma/MIGRATION_AUTH_CREDENTIALS.sql.' },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json({ success: true, user: stripSensitive(user) }, { status: 201 });
   } catch (err: unknown) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : 'Erreur serveur' },

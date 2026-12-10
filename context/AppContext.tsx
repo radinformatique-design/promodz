@@ -75,6 +75,7 @@ import {
   DEFAULT_PARAMETRES_GENERAUX
 } from '../data/systemConstants';
 import { authService, VerificationResult } from '../services/authService';
+import { showToast } from '../lib/toast';
 import { getDefaultNavForUser, isNotificationRelevantForUser } from '../lib/modularPermissions';
 
 interface AppContextType {
@@ -101,6 +102,7 @@ interface AppContextType {
   currentLanguage: 'fr';
   setLanguage: (lang: 'fr') => void;
   isRtl: boolean;
+  authChecking: boolean;
   theme: 'light' | 'dark';
   setTheme: (theme: 'light' | 'dark') => void;
   toggleTheme: () => void;
@@ -115,7 +117,7 @@ interface AppContextType {
   setupInitialAdmin: (data: { nom: string; prenom: string; email: string; telephone: string; password: string }) => Promise<{ success: boolean; error?: string }>;
   logout: () => void;
   switchUserPersona: (user: Utilisateur) => void;
-  resetUserPassword: (email: string, newPassword?: string) => { success: boolean; message: string; tempPassword?: string };
+  resetUserPassword: (email: string, newPassword?: string) => Promise<{ success: boolean; message: string; tempPassword?: string }>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<{ success: boolean; error?: string; message?: string }>;
   
   utilisateurs: Utilisateur[];
@@ -535,10 +537,52 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   // ==========================================
   const [dbSource, setDbSource] = useState<'demo' | 'database' | 'loading'>('loading');
 
+  // Restauration de session (cookie HTTP-only) au chargement : rechargement de page, autre onglet…
+  const [authChecking, setAuthChecking] = useState(true);
   useEffect(() => {
+    let active = true;
+    fetch('/api/auth/me', { credentials: 'include' })
+      .then(async r => (r.ok ? r.json() : null))
+      .then(json => {
+        if (!active || !json?.user) return;
+        const restored = authService.restoreSession(json.user as Utilisateur);
+        setCurrentUser(restored);
+        setUtilisateurs(authService.getAllUsers());
+        if (restored.type === 'CHANTIER') {
+          setSelectedChantierId(restored.chantiers_assignes[0] || 'ALL');
+        }
+        setActiveNavState(getDefaultNavForUser(restored));
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setAuthChecking(false);
+      });
+    return () => {
+      active = false;
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const authUserId = currentUser?.id ?? null;
+
+  useEffect(() => {
+    // Les données métier ne sont chargées qu'une fois connecté (l'API exige une session)
+    if (!authUserId) return;
+
+    // Matrice RBAC enregistrée en base : identique quel que soit le navigateur
+    fetch('/api/administration/matrice', { credentials: 'include' })
+      .then(r => (r.ok ? r.json() : null))
+      .then(json => {
+        if (Array.isArray(json?.matrix) && json.matrix.length > 0) {
+          authService.setRolePermissionsFromServer(json.matrix);
+          setRolePermissions(authService.getRolePermissions());
+        }
+      })
+      .catch(() => {});
+
     const loadFromDatabase = async () => {
       try {
-        const response = await fetch('/api/bootstrap');
+        const response = await fetch('/api/bootstrap', { credentials: 'include' });
         if (!response.ok) {
           console.warn('[AppContext] Bootstrap API non disponible, données démo conservées');
           setDbSource('demo');
@@ -652,7 +696,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
     loadFromDatabase();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []); // Une seule fois au montage
+  }, [authUserId]); // À chaque connexion / restauration de session
 
   // RTL & Langue (Français standard exclusif)
   const isRtl = false;
@@ -892,7 +936,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         return { success: false, error: json.error || 'Impossible de créer le compte administrateur.' };
       }
 
-      authService.registerExternalUserWithPassword(json.user, data.password);
+      authService.registerExternalUser(json.user);
       setUtilisateurs(authService.getAllUsers());
 
       return await login(data.email, data.password, 'Configuration Initiale Administrateur');
@@ -939,9 +983,21 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     );
   };
 
-  const resetUserPassword = (email: string, newPassword?: string) => {
-    const res = authService.resetPassword(email, newPassword);
-    if (res.success) {
+  const resetUserPassword = async (
+    email: string,
+    _newPassword?: string
+  ): Promise<{ success: boolean; message: string; tempPassword?: string }> => {
+    try {
+      const resp = await fetch('/api/auth/reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ email })
+      });
+      const json = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        return { success: false, message: json.error || 'Réinitialisation impossible.' };
+      }
       logOperation(
         'MODIFICATION',
         'ADMINISTRATION',
@@ -949,8 +1005,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         email,
         `Réinitialisation du mot de passe pour le compte ${email}`
       );
+      return { success: true, message: json.message, tempPassword: json.tempPassword };
+    } catch {
+      return { success: false, message: 'Erreur réseau lors de la réinitialisation.' };
     }
-    return res;
   };
 
   const changePassword = async (
@@ -958,8 +1016,23 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     newPasswordAttempt: string
   ): Promise<{ success: boolean; error?: string; message?: string }> => {
     if (!currentUser) return { success: false, error: 'Utilisateur non connecté' };
-    const res = authService.changePassword(currentUser.email, currentPasswordAttempt, newPasswordAttempt);
+    let res: { success: boolean; error?: string; message?: string };
+    try {
+      const resp = await fetch('/api/auth/change-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ currentPassword: currentPasswordAttempt, newPassword: newPasswordAttempt })
+      });
+      const json = await resp.json().catch(() => ({}));
+      res = resp.ok
+        ? { success: true, message: json.message }
+        : { success: false, error: json.error || 'Changement de mot de passe impossible.' };
+    } catch {
+      res = { success: false, error: 'Erreur réseau.' };
+    }
     if (res.success) {
+      setCurrentUser(prev => (prev ? { ...prev, must_change_password: false } : prev));
       logOperation(
         'MODIFICATION',
         'ADMINISTRATION',
@@ -979,13 +1052,19 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     fetch('/api/administration/utilisateurs', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(newUser)
+      credentials: 'include',
+      body: JSON.stringify({ ...newUser, password: data.initialPassword || undefined })
     })
     .then(res => res.json())
     .then(dbUser => {
       if (dbUser?.id) {
         authService.updateUser(newUser.id, { id: dbUser.id });
         setUtilisateurs(authService.getAllUsers());
+      }
+      if (dbUser?.tempPassword) {
+        showToast(`Compte créé. Mot de passe temporaire : ${dbUser.tempPassword} (à communiquer à l’utilisateur).`, 'success');
+      } else if (dbUser?.error) {
+        showToast(`Erreur serveur : ${dbUser.error}`, 'error');
       }
     })
     .catch(err => console.warn('[Supabase Sync Create User Error]:', err));
@@ -1066,9 +1145,26 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   // GESTION MATRICE RBAC
   // ==========================================
 
+  const persistMatrixToServer = (matrix: RolePermission[]) => {
+    fetch('/api/administration/matrice', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ matrix })
+    })
+      .then(async r => {
+        if (!r.ok) {
+          const j = await r.json().catch(() => ({}));
+          showToast(j.error || 'La matrice n’a pas pu être enregistrée sur le serveur.', 'error');
+        }
+      })
+      .catch(() => showToast('Matrice non synchronisée (réseau).', 'error'));
+  };
+
   const updateRolePermission = (roleId: string, permissionId: string, grant: boolean) => {
     authService.updateRolePermission(roleId, permissionId, grant);
     setRolePermissions(authService.getRolePermissions());
+    persistMatrixToServer(authService.getRolePermissions());
     logOperation(
       'MODIFICATION',
       'ADMINISTRATION',
@@ -1081,6 +1177,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const saveRbacMatrix = (matrix: RolePermission[]) => {
     authService.saveConfigurableMatrix(matrix);
     setRolePermissions(authService.getRolePermissions());
+    persistMatrixToServer(authService.getRolePermissions());
     logOperation(
       'MODIFICATION',
       'ADMINISTRATION',
@@ -4918,6 +5015,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         currentLanguage,
         setLanguage,
         isRtl,
+        authChecking,
         theme,
         setTheme,
         toggleTheme,

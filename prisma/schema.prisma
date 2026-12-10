@@ -171,12 +171,26 @@ model Utilisateur {
   chantiersConduits Chantier[] @relation("ConducteurChantier")
   affectations      UtilisateurChantier[]
   sessions          UserSession[]
+  credentials       UserCredential?
   auditLogs         AuditLog[]
   notifications     Notification[]
   documentsGED      DocumentGED[]
   demandesAchatEmises DemandeAchat[]
 
   @@map("utilisateurs")
+}
+
+model UserCredential {
+  user_id              String    @id @map("user_id")
+  password_hash        String
+  must_change_password Boolean   @default(false)
+  failed_attempts      Int       @default(0)
+  locked_until         DateTime?
+  updated_at           DateTime  @default(now())
+
+  utilisateur Utilisateur @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@map("user_credentials")
 }
 
 model Role {
