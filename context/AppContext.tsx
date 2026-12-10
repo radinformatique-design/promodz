@@ -37,6 +37,8 @@ import {
   BonSortie,
   TransfertInterChantier,
   InventaireMagasin,
+  OutillageMagasin,
+  OutillageEtat,
   Vehicule,
   Entretien,
   PieceRemplacable,
@@ -291,6 +293,13 @@ interface AppContextType {
 
   ajouterArticleStock: (data: Omit<ArticleStock, 'id' | 'updated_at'>) => ArticleStock;
 
+  // Outillages Magasin (gérés par Magasinier, consultables par les comptes autorisés)
+  outillagesMagasin: OutillageMagasin[];
+  ajouterOutillage: (data: Omit<OutillageMagasin, 'id' | 'quantite_disponible' | 'prets_actifs' | 'updated_at'>) => { success: boolean; message: string; outil?: OutillageMagasin };
+  preterOutillage: (outillageId: string, beneficiaireNom: string, quantite: number, dateRetourPrevue?: string, observations?: string) => { success: boolean; message: string };
+  retournerOutillage: (outillageId: string, pretId: string, etatRetour: OutillageEtat) => { success: boolean; message: string };
+  supprimerOutillage: (outillageId: string) => { success: boolean; message: string };
+
   // Matériel & Parc Automobile
   vehicules: Vehicule[];
   entretiens: Entretien[];
@@ -434,6 +443,23 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [bonsSortie, setBonsSortie] = useState<BonSortie[]>([]);
   const [transfertsInterChantier, setTransfertsInterChantier] = useState<TransfertInterChantier[]>([]);
   const [inventairesMagasin, setInventairesMagasin] = useState<InventaireMagasin[]>([]);
+  const [outillagesMagasin, setOutillagesMagasin] = useState<OutillageMagasin[]>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem('batiprom_outillages_magasin');
+        if (saved) return JSON.parse(saved);
+      } catch {}
+    }
+    return [];
+  });
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem('batiprom_outillages_magasin', JSON.stringify(outillagesMagasin));
+      } catch {}
+    }
+  }, [outillagesMagasin]);
 
   // Matériel & Parc Automobile
   const [vehicules, setVehicules] = useState<Vehicule[]>([]);
@@ -3296,6 +3322,114 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     return newArt;
   };
 
+  const canManageOutillage = () => {
+    const r = currentUser?.role_id;
+    return (
+      isUserAdmin(currentUser) ||
+      r === 'role-magasinier' ||
+      r === '2da437dc-9991-c1fb-90d4-03b657ed3843'
+    );
+  };
+
+  const ajouterOutillage = (
+    data: Omit<OutillageMagasin, 'id' | 'quantite_disponible' | 'prets_actifs' | 'updated_at'>
+  ): { success: boolean; message: string; outil?: OutillageMagasin } => {
+    if (!canManageOutillage()) {
+      return { success: false, message: 'Seul le Magasinier (ou l’Administrateur) peut gérer les outillages.' };
+    }
+    const newOutil: OutillageMagasin = {
+      ...data,
+      id: `out-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      quantite_disponible: data.etat === 'HORS_SERVICE' ? 0 : data.quantite_totale,
+      prets_actifs: [],
+      updated_at: new Date().toISOString()
+    };
+    setOutillagesMagasin(prev => [newOutil, ...prev]);
+    logOperation('CREATION', 'MAGASIN', 'outillages_magasin', newOutil.id, `Ajout outillage ${newOutil.code_outil} - ${newOutil.designation} (Qté: ${newOutil.quantite_totale})`, newOutil.chantier_id);
+    return { success: true, message: `Outillage "${newOutil.designation}" ajouté au magasin.`, outil: newOutil };
+  };
+
+  const preterOutillage = (
+    outillageId: string,
+    beneficiaireNom: string,
+    quantite: number,
+    dateRetourPrevue?: string,
+    observations?: string
+  ): { success: boolean; message: string } => {
+    if (!canManageOutillage()) {
+      return { success: false, message: 'Seul le Magasinier (ou l’Administrateur) peut prêter un outillage.' };
+    }
+    const outil = outillagesMagasin.find(o => o.id === outillageId);
+    if (!outil) return { success: false, message: 'Outillage introuvable.' };
+    if (quantite <= 0 || quantite > outil.quantite_disponible) {
+      return { success: false, message: `Quantité disponible insuffisante (${outil.quantite_disponible} disponible).` };
+    }
+    const pret = {
+      id: `pret-${Date.now()}`,
+      beneficiaire_nom: beneficiaireNom.trim(),
+      quantite,
+      date_sortie: new Date().toISOString().split('T')[0],
+      date_retour_prevue: dateRetourPrevue || undefined,
+      observations: observations?.trim() || undefined
+    };
+    setOutillagesMagasin(prev =>
+      prev.map(o =>
+        o.id === outillageId
+          ? {
+              ...o,
+              quantite_disponible: o.quantite_disponible - quantite,
+              prets_actifs: [pret, ...o.prets_actifs],
+              updated_at: new Date().toISOString()
+            }
+          : o
+      )
+    );
+    logOperation('MODIFICATION', 'MAGASIN', 'outillages_magasin', outillageId, `Prêt outillage ${outil.designation} (${quantite}) à ${beneficiaireNom}`, outil.chantier_id);
+    return { success: true, message: `${quantite} × ${outil.designation} prêté(s) à ${beneficiaireNom}.` };
+  };
+
+  const retournerOutillage = (
+    outillageId: string,
+    pretId: string,
+    etatRetour: OutillageEtat
+  ): { success: boolean; message: string } => {
+    if (!canManageOutillage()) {
+      return { success: false, message: 'Seul le Magasinier (ou l’Administrateur) peut enregistrer le retour d’un outillage.' };
+    }
+    const outil = outillagesMagasin.find(o => o.id === outillageId);
+    if (!outil) return { success: false, message: 'Outillage introuvable.' };
+    const pret = outil.prets_actifs.find(p => p.id === pretId);
+    if (!pret) return { success: false, message: 'Prêt introuvable.' };
+
+    const newDispo = etatRetour === 'HORS_SERVICE' ? outil.quantite_disponible : outil.quantite_disponible + pret.quantite;
+    setOutillagesMagasin(prev =>
+      prev.map(o =>
+        o.id === outillageId
+          ? {
+              ...o,
+              quantite_disponible: Math.min(o.quantite_totale, newDispo),
+              etat: etatRetour,
+              prets_actifs: o.prets_actifs.filter(p => p.id !== pretId),
+              updated_at: new Date().toISOString()
+            }
+          : o
+      )
+    );
+    logOperation('MODIFICATION', 'MAGASIN', 'outillages_magasin', outillageId, `Retour outillage ${outil.designation} (${pret.quantite}) par ${pret.beneficiaire_nom} -> ${etatRetour}`, outil.chantier_id);
+    return { success: true, message: `Retour enregistré (${pret.quantite} × ${outil.designation}, état: ${etatRetour}).` };
+  };
+
+  const supprimerOutillage = (outillageId: string): { success: boolean; message: string } => {
+    if (!canManageOutillage()) {
+      return { success: false, message: 'Seul le Magasinier (ou l’Administrateur) peut supprimer un outillage.' };
+    }
+    const outil = outillagesMagasin.find(o => o.id === outillageId);
+    if (!outil) return { success: false, message: 'Outillage introuvable.' };
+    setOutillagesMagasin(prev => prev.filter(o => o.id !== outillageId));
+    logOperation('SUPPRESSION', 'MAGASIN', 'outillages_magasin', outillageId, `Suppression outillage ${outil.designation}`, outil.chantier_id);
+    return { success: true, message: `Outillage "${outil.designation}" supprimé.` };
+  };
+
   // ==========================================
   // MODULE MATÉRIEL ET PARC AUTOMOBILE
   // ==========================================
@@ -4791,6 +4925,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         bonsSortie,
         transfertsInterChantier,
         inventairesMagasin,
+        outillagesMagasin,
+        ajouterOutillage,
+        preterOutillage,
+        retournerOutillage,
+        supprimerOutillage,
         creerBonSortie,
         validerBonSortieConducteur,
         confirmerBonSortieMagasinier,

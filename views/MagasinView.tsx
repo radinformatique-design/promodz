@@ -23,8 +23,10 @@ import {
   Check,
   X,
   Layers,
-  Sparkles
+  Sparkles,
+  Wrench
 } from 'lucide-react';
+import { OutillagePanel } from '../components/OutillagePanel';
 import { ArticleStock, BonSortie, BonCommande } from '../types/database';
 
 export const MagasinView: React.FC = () => {
@@ -37,6 +39,7 @@ export const MagasinView: React.FC = () => {
     bonsSortie,
     transfertsInterChantier,
     inventairesMagasin,
+    outillagesMagasin,
     fournisseurs,
     bonsCommande,
     receptionsChantier,
@@ -50,7 +53,7 @@ export const MagasinView: React.FC = () => {
   } = useApp();
 
   const [activeTab, setActiveTab] = useState<
-    'stocks' | 'sorties' | 'mouvements' | 'transferts' | 'inventaires' | 'receptions'
+    'stocks' | 'outillage' | 'sorties' | 'mouvements' | 'transferts' | 'inventaires' | 'receptions'
   >('stocks');
 
   const [searchTerm, setSearchTerm] = useState('');
@@ -390,6 +393,11 @@ export const MagasinView: React.FC = () => {
         <div className="flex flex-wrap items-center gap-2">
           {[
             { id: 'stocks', label: `État des Stocks (${filteredArticles.length})`, icon: Package },
+            {
+              id: 'outillage',
+              label: `Outillage Chantier (${outillagesMagasin.filter(o => filteredChantierIds.includes(o.chantier_id)).length})`,
+              icon: Wrench
+            },
             { id: 'sorties', label: `Bons de Sortie (${filteredBonsSortie.length})`, icon: FileText },
             { id: 'mouvements', label: `Mouvements (${filteredMouvements.length})`, icon: Layers },
             { id: 'transferts', label: `Transferts Chantiers (${transfertsInterChantier.length})`, icon: ArrowRightLeft },
@@ -994,6 +1002,17 @@ export const MagasinView: React.FC = () => {
             </table>
           </div>
         </div>
+      )}
+
+      {/* ========================================== */}
+      {/* ONGLET OUTILLAGE CHANTIER */}
+      {/* ========================================== */}
+      {activeTab === 'outillage' && (
+        <OutillagePanel
+          chantierIds={filteredChantierIds}
+          chantiers={chantiers}
+          canManage={Boolean(isMagasinier || isAdmin)}
+        />
       )}
 
       {/* ========================================== */}

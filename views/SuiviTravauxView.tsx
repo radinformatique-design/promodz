@@ -4,6 +4,7 @@ import React, { useState, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import { showToast } from '../lib/toast';
 import { JournalHistoriquePanel } from '../components/JournalHistoriquePanel';
+import { OutillagePanel } from '../components/OutillagePanel';
 import { 
   HardHat, 
   ClipboardCheck, 
@@ -1044,6 +1045,20 @@ export const SuiviTravauxView: React.FC = () => {
                 </table>
               </div>
             </div>
+
+            {/* Consultation Outillage du Chantier (Lecture seule - géré par le Magasinier) */}
+            <OutillagePanel
+              chantierIds={
+                selectedChantierId !== 'ALL'
+                  ? [selectedChantierId]
+                  : currentUser?.type === 'CHANTIER'
+                    ? currentUser.chantiers_assignes
+                    : allChantiers.map(c => c.id)
+              }
+              chantiers={allChantiers}
+              canManage={false}
+              title="Outillage du Chantier (Consultation)"
+            />
           </div>
         )}
 

@@ -21,6 +21,7 @@ import {
   Calendar
 } from 'lucide-react';
 import { DemandeAchat, Employe } from '../types/database';
+import { OutillagePanel } from '../components/OutillagePanel';
 
 type ChefProjetTab = 'personnel' | 'materiel' | 'stock' | 'visa-da';
 
@@ -827,6 +828,14 @@ export const ChefProjetView: React.FC = () => {
                 </div>
               </div>
             )}
+
+            {/* Consultation Outillage du Chantier (Lecture seule - géré par le Magasinier) */}
+            <OutillagePanel
+              chantierIds={scopedChantierIds}
+              chantiers={chantiers}
+              canManage={false}
+              title="Outillage du Chantier (Consultation)"
+            />
           </div>
         )}
       </div>

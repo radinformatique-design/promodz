@@ -918,6 +918,41 @@ export interface InventaireMagasin {
   created_at: string;
 }
 
+export type OutillageCategorie =
+  | 'ELECTROPORTATIF'
+  | 'OUTILLAGE_MAIN'
+  | 'MESURE_TOPO'
+  | 'EPI_SECURITE'
+  | 'LEVAGE_MANUTENTION'
+  | 'AUTRE';
+
+export type OutillageEtat = 'BON_ETAT' | 'A_REPARER' | 'HORS_SERVICE';
+
+export interface PretOutillage {
+  id: string;
+  beneficiaire_nom: string;
+  quantite: number;
+  date_sortie: string;
+  date_retour_prevue?: string;
+  observations?: string;
+}
+
+export interface OutillageMagasin {
+  id: string;
+  chantier_id: string;
+  code_outil: string;
+  designation: string;
+  categorie: OutillageCategorie;
+  marque_modele?: string;
+  numero_serie?: string;
+  quantite_totale: number;
+  quantite_disponible: number;
+  etat: OutillageEtat;
+  emplacement_magasin?: string;
+  prets_actifs: PretOutillage[];
+  updated_at: string;
+}
+
 
 // ==========================================
 // MODULE MATÉRIEL ET PARC AUTOMOBILE
