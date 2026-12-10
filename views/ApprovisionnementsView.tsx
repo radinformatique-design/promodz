@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
+import { OutillagePanel } from '../components/OutillagePanel';
 import {
   StatutDemandeAchat,
   NiveauUrgence,
@@ -1739,6 +1740,14 @@ export const ApprovisionnementsView: React.FC = () => {
               </div>
             ))
           )}
+
+          {/* Consultation Outillage des Chantiers (Lecture seule) */}
+          <OutillagePanel
+            chantierIds={filteredChantierIds}
+            chantiers={chantiers}
+            canManage={false}
+            title="Outillage des Magasins Chantiers (Consultation)"
+          />
         </div>
       )}
 

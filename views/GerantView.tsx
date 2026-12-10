@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
+import { OutillagePanel } from '../components/OutillagePanel';
 import {
   Crown,
   Building2,
@@ -452,6 +453,12 @@ export const GerantView: React.FC = () => {
               </tbody>
             </table>
           </div>
+          <OutillagePanel
+            chantierIds={scopedChantierIds}
+            chantiers={chantiers}
+            canManage={false}
+            title="Outillage des Magasins Chantiers (Consultation)"
+          />
         </div>
       )}
 
