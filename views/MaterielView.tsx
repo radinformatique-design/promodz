@@ -51,6 +51,9 @@ export const MaterielView: React.FC = () => {
     enregistrerEntretien,
     declarerPanne,
     renouvelerAssurance,
+    gererPieceRemplacable,
+    modifierEtatPieceRemplacable,
+    supprimerPieceRemplacable,
     permuterPneus,
     remplacerPieceRemplacable
   } = useApp();
@@ -538,6 +541,9 @@ export const MaterielView: React.FC = () => {
               onMettreAJourCompteur={handleOpenCompteur}
               onPermuterPneus={handleOpenPermut}
               onRemplacerPiece={handleOpenRemplacement}
+              onAjouterPiece={gererPieceRemplacable}
+              onChangerEtatPiece={modifierEtatPieceRemplacable}
+              onSupprimerPiece={supprimerPieceRemplacable}
             />
           </div>
         </div>

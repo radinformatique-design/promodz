@@ -305,6 +305,8 @@ interface AppContextType {
   declarerPanne: (vehiculeId: string, description: string, gravite?: 'FAIBLE' | 'MOYENNE' | 'CRITIQUE' | 'IMMOBILISATION', garageNom?: string, coutEstime?: number) => Entretien;
   renouvelerAssurance: (vehiculeId: string, nouvelleCompagnie: string, nouvellePolice: string, dateDebut: string, dateFin: string, coutDzd: number, quittanceRef?: string) => Vehicule | null;
   gererPieceRemplacable: (data: Omit<PieceRemplacable, 'id' | 'created_at'>) => PieceRemplacable;
+  modifierEtatPieceRemplacable: (pieceId: string, etat: PieceRemplacable['etat']) => void;
+  supprimerPieceRemplacable: (pieceId: string) => void;
   permuterPneus: (vehiculeId: string, pieceId1: string, pieceId2: string, km: number, motif: string, operateur: string) => boolean;
   remplacerPieceRemplacable: (pieceId: string, nouvellePiece: Omit<PieceRemplacable, 'id' | 'created_at'>, motif: string, note?: string) => PieceRemplacable | null;
 
@@ -3549,12 +3551,22 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const gererPieceRemplacable = (data: Omit<PieceRemplacable, 'id' | 'created_at'>): PieceRemplacable => {
     const newPce: PieceRemplacable = {
       ...data,
-      id: `pce-${Date.now()}`,
+      id: `pce-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       created_at: new Date().toISOString()
     };
     setPiecesRemplacables(prev => [newPce, ...prev]);
     logOperation('CREATION', 'MATERIEL', 'pieces_remplacables', newPce.id, `Suivi composant ${data.type} (${data.designation}) pour véhicule ${data.vehicule_id}`);
     return newPce;
+  };
+
+  const modifierEtatPieceRemplacable = (pieceId: string, etat: PieceRemplacable['etat']) => {
+    setPiecesRemplacables(prev => prev.map(p => (p.id === pieceId ? { ...p, etat } : p)));
+    logOperation('MODIFICATION', 'MATERIEL', 'pieces_remplacables', pieceId, `Mise à jour état composant -> ${etat}`);
+  };
+
+  const supprimerPieceRemplacable = (pieceId: string) => {
+    setPiecesRemplacables(prev => prev.filter(p => p.id !== pieceId));
+    logOperation('SUPPRESSION', 'MATERIEL', 'pieces_remplacables', pieceId, `Suppression composant ${pieceId}`);
   };
 
   const permuterPneus = (
@@ -4799,6 +4811,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         declarerPanne,
         renouvelerAssurance,
         gererPieceRemplacable,
+        modifierEtatPieceRemplacable,
+        supprimerPieceRemplacable,
         permuterPneus,
         remplacerPieceRemplacable,
 

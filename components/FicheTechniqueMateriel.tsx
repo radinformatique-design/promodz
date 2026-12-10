@@ -33,7 +33,9 @@ import {
   Phone,
   Layers,
   Fuel,
-  Weight
+  Weight,
+  Trash2,
+  Sparkles
 } from 'lucide-react';
 
 interface FicheTechniqueMaterielProps {
@@ -47,6 +49,9 @@ interface FicheTechniqueMaterielProps {
   onMettreAJourCompteur?: (vehicule: Vehicule) => void;
   onPermuterPneus?: (vehicule: Vehicule) => void;
   onRemplacerPiece?: (vehicule: Vehicule, piece: PieceRemplacable) => void;
+  onAjouterPiece?: (data: Omit<PieceRemplacable, 'id' | 'created_at'>) => void;
+  onChangerEtatPiece?: (pieceId: string, etat: PieceRemplacable['etat']) => void;
+  onSupprimerPiece?: (pieceId: string) => void;
 }
 
 export const FicheTechniqueMateriel: React.FC<FicheTechniqueMaterielProps> = ({
@@ -59,10 +64,79 @@ export const FicheTechniqueMateriel: React.FC<FicheTechniqueMaterielProps> = ({
   onDeclarerPanne,
   onMettreAJourCompteur,
   onPermuterPneus,
-  onRemplacerPiece
+  onRemplacerPiece,
+  onAjouterPiece,
+  onChangerEtatPiece,
+  onSupprimerPiece
 }) => {
   const [activeTab, setActiveTab] = useState<'VUE_ENSEMBLE' | 'PNEUS_COMPOSANTS' | 'AFFECTATIONS' | 'ENTRETIENS' | 'DEPENSES'>('VUE_ENSEMBLE');
   const [selectedPieceId, setSelectedPieceId] = useState<string | null>(null);
+  const [showAddPieceForm, setShowAddPieceForm] = useState(false);
+  const [newPieceForm, setNewPieceForm] = useState({
+    type: 'PNEU' as PieceRemplacable['type'],
+    designation: 'Pneumatique',
+    marque: '',
+    dimensions: '',
+    numero_serie: '',
+    position: 'AV_G',
+    etat: 'BON' as PieceRemplacable['etat'],
+    profondeur_sculpture_mm: 8,
+    cout_achat_dzd: 0
+  });
+
+  const openQuickAddPiece = (type: PieceRemplacable['type'] = 'PNEU', position = 'AV_G') => {
+    const defaultDesig =
+      type === 'PNEU'
+        ? `Pneumatique ${position}`
+        : type === 'BATTERIE'
+          ? 'Batterie 12V / 24V'
+          : type === 'PIECE_MECANIQUE'
+            ? 'Filtre / Courroie / Kit frein'
+            : 'Composant suivi';
+    setNewPieceForm({
+      type,
+      designation: defaultDesig,
+      marque: '',
+      dimensions: '',
+      numero_serie: `${type.slice(0, 3)}-${vehicule.num_interne}-${Math.floor(100 + Math.random() * 900)}`,
+      position,
+      etat: 'NEUF',
+      profondeur_sculpture_mm: 10,
+      cout_achat_dzd: 0
+    });
+    setShowAddPieceForm(true);
+  };
+
+  const handleInitStandardTires = () => {
+    if (!onAjouterPiece) return;
+    const positions = [
+      { pos: 'AV_G', label: 'Pneu Avant Gauche' },
+      { pos: 'AV_D', label: 'Pneu Avant Droit' },
+      { pos: 'AR_G', label: 'Pneu Arrière Gauche' },
+      { pos: 'AR_D', label: 'Pneu Arrière Droit' },
+      { pos: 'SECOURS', label: 'Roue de Secours' }
+    ];
+    const today = new Date().toISOString().split('T')[0];
+    positions.forEach((p, idx) => {
+      const exists = pneusVehicule.some(existing => existing.position === p.pos);
+      if (!exists) {
+        onAjouterPiece({
+          vehicule_id: vehicule.id,
+          type: 'PNEU',
+          designation: p.label,
+          marque: 'Standard',
+          dimensions: 'À préciser',
+          numero_serie: `PN-${vehicule.num_interne}-${p.pos}-${idx + 1}`,
+          date_installation: today,
+          kilometrage_installation: vehicule.kilometrage || 0,
+          heures_installation: vehicule.heures_fonctionnement || 0,
+          position: p.pos,
+          etat: 'BON',
+          profondeur_sculpture_mm: 8
+        });
+      }
+    });
+  };
 
   const entretiensVehicule = useMemo(() => 
     entretiens
@@ -131,7 +205,13 @@ export const FicheTechniqueMateriel: React.FC<FicheTechniqueMaterielProps> = ({
 
     return (
       <button
-        onClick={() => pneu && setSelectedPieceId(pneu.id)}
+        onClick={() => {
+          if (pneu) {
+            setSelectedPieceId(pneu.id);
+          } else {
+            openQuickAddPiece('PNEU', positionKey);
+          }
+        }}
         className={`flex flex-col items-center justify-center p-3 rounded-xl border text-xs font-semibold transition shadow-sm hover:shadow-md cursor-pointer ${bgColor}`}
       >
         <div className="flex items-center gap-1.5 mb-1">
@@ -140,8 +220,8 @@ export const FicheTechniqueMateriel: React.FC<FicheTechniqueMaterielProps> = ({
         </div>
         {pneu ? (
           <>
-            <span className="text-[11px] font-mono font-medium truncate max-w-[110px]">{pneu.marque}</span>
-            <span className="text-[10px] opacity-75 font-mono">{pneu.dimensions}</span>
+            <span className="text-[11px] font-mono font-medium truncate max-w-[110px]">{pneu.marque || 'Pneu'}</span>
+            <span className="text-[10px] opacity-75 font-mono">{pneu.dimensions || pneu.numero_serie}</span>
             {pneu.profondeur_sculpture_mm !== undefined && (
               <span className="text-[10px] font-bold mt-1 px-1.5 py-0.5 rounded bg-white/70">
                 {pneu.profondeur_sculpture_mm} mm
@@ -149,7 +229,9 @@ export const FicheTechniqueMateriel: React.FC<FicheTechniqueMaterielProps> = ({
             )}
           </>
         ) : (
-          <span className="text-[10px] text-slate-400 italic">Non configuré</span>
+          <span className="text-[10px] text-indigo-600 font-bold flex items-center gap-1">
+            <Plus className="w-3 h-3" /> Configurer
+          </span>
         )}
       </button>
     );
@@ -535,20 +617,224 @@ export const FicheTechniqueMateriel: React.FC<FicheTechniqueMaterielProps> = ({
             {/* Boîte d'action pour permutations et nouveaux composants */}
             <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
               <div>
-                <h3 className="font-bold text-slate-900 text-sm">Gestion des Pneumatiques & Composants Critiques</h3>
+                <h3 className="font-bold text-slate-900 text-sm">Gestion Simple des Pneumatiques & Composants</h3>
                 <p className="text-xs text-slate-500">
-                  Suivi unitaire par numéro de série, dimensions, positions des essieux et historique des permutations.
+                  Ajoutez un composant en 1 clic, initialisez les 5 pneus standard ou cliquez directement sur un emplacement du schéma.
                 </p>
               </div>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => onPermuterPneus?.(vehicule)}
-                  className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs flex items-center gap-1.5 transition shadow-sm"
-                >
-                  <ArrowLeftRight className="w-4 h-4" /> Permuter 2 Pneus
-                </button>
+              <div className="flex flex-wrap items-center gap-2">
+                {onAjouterPiece && (
+                  <button
+                    onClick={() => openQuickAddPiece('PNEU', 'AV_G')}
+                    className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 transition shadow-sm cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" /> Ajouter Pneu / Composant
+                  </button>
+                )}
+                {onAjouterPiece && pneusVehicule.length < 5 && (
+                  <button
+                    onClick={handleInitStandardTires}
+                    className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs flex items-center gap-1.5 transition shadow-sm cursor-pointer"
+                  >
+                    <Sparkles className="w-4 h-4" /> Initialiser 4 Pneus + Secours
+                  </button>
+                )}
+                {pneusVehicule.length >= 2 && (
+                  <button
+                    onClick={() => onPermuterPneus?.(vehicule)}
+                    className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs flex items-center gap-1.5 transition shadow-sm cursor-pointer"
+                  >
+                    <ArrowLeftRight className="w-4 h-4" /> Permuter 2 Pneus
+                  </button>
+                )}
               </div>
             </div>
+
+            {/* Formulaire d'ajout rapide */}
+            {showAddPieceForm && onAjouterPiece && (
+              <form
+                onSubmit={e => {
+                  e.preventDefault();
+                  onAjouterPiece({
+                    vehicule_id: vehicule.id,
+                    type: newPieceForm.type,
+                    designation: newPieceForm.designation.trim() || 'Composant suivi',
+                    marque: newPieceForm.marque.trim() || undefined,
+                    dimensions: newPieceForm.dimensions.trim() || undefined,
+                    numero_serie: newPieceForm.numero_serie.trim() || `SN-${Date.now()}`,
+                    date_installation: new Date().toISOString().split('T')[0],
+                    kilometrage_installation: vehicule.kilometrage || 0,
+                    heures_installation: vehicule.heures_fonctionnement || 0,
+                    position: newPieceForm.position,
+                    etat: newPieceForm.etat,
+                    profondeur_sculpture_mm: newPieceForm.type === 'PNEU' ? newPieceForm.profondeur_sculpture_mm : undefined,
+                    cout_achat_dzd: newPieceForm.cout_achat_dzd || undefined
+                  });
+                  setShowAddPieceForm(false);
+                }}
+                className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-5 space-y-4 text-xs"
+              >
+                <div className="flex items-center justify-between">
+                  <h4 className="font-bold text-emerald-950 text-sm">Nouveau Pneu ou Composant Suivi</h4>
+                  <button
+                    type="button"
+                    onClick={() => setShowAddPieceForm(false)}
+                    className="text-slate-500 hover:text-slate-800 font-bold"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div>
+                    <label className="font-bold text-slate-700 block mb-1">Type *</label>
+                    <select
+                      value={newPieceForm.type}
+                      onChange={e => {
+                        const t = e.target.value as PieceRemplacable['type'];
+                        setNewPieceForm(prev => ({
+                          ...prev,
+                          type: t,
+                          position: t === 'PNEU' ? 'AV_G' : t === 'BATTERIE' ? 'COMPARTIMENT_MOTEUR' : 'MOTEUR',
+                          designation: t === 'PNEU' ? 'Pneumatique' : t === 'BATTERIE' ? 'Batterie 12V/24V' : 'Pièce mécanique'
+                        }));
+                      }}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                    >
+                      <option value="PNEU">Pneu</option>
+                      <option value="BATTERIE">Batterie</option>
+                      <option value="PIECE_MECANIQUE">Pièce mécanique (Filtre, Courroie...)</option>
+                      <option value="AUTRE">Autre composant</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="font-bold text-slate-700 block mb-1">Désignation *</label>
+                    <input
+                      type="text"
+                      required
+                      value={newPieceForm.designation}
+                      onChange={e => setNewPieceForm(prev => ({ ...prev, designation: e.target.value }))}
+                      placeholder="Ex: Pneu Michelin, Batterie Varta..."
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-bold text-slate-700 block mb-1">Position *</label>
+                    {newPieceForm.type === 'PNEU' ? (
+                      <select
+                        value={newPieceForm.position}
+                        onChange={e => setNewPieceForm(prev => ({ ...prev, position: e.target.value }))}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                      >
+                        <option value="AV_G">Avant Gauche (AV-G)</option>
+                        <option value="AV_D">Avant Droit (AV-D)</option>
+                        <option value="AR_G">Arrière Gauche (AR-G)</option>
+                        <option value="AR_D">Arrière Droit (AR-D)</option>
+                        <option value="AR_G_EXT">Arrière Gauche Ext. (Jumelé)</option>
+                        <option value="AR_D_EXT">Arrière Droit Ext. (Jumelé)</option>
+                        <option value="SECOURS">Roue de Secours</option>
+                      </select>
+                    ) : (
+                      <input
+                        type="text"
+                        required
+                        value={newPieceForm.position}
+                        onChange={e => setNewPieceForm(prev => ({ ...prev, position: e.target.value }))}
+                        placeholder="Ex: MOTEUR, CHASSIS, HYDRAULIQUE..."
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                      />
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="font-bold text-slate-700 block mb-1">État actuel</label>
+                    <select
+                      value={newPieceForm.etat}
+                      onChange={e => setNewPieceForm(prev => ({ ...prev, etat: e.target.value as PieceRemplacable['etat'] }))}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                    >
+                      <option value="NEUF">Neuf</option>
+                      <option value="BON">Bon état</option>
+                      <option value="USURE_NORMALE">Usure normale</option>
+                      <option value="USURE_50">Usure 50%</option>
+                      <option value="A_REMPLACER">À remplacer</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="font-bold text-slate-700 block mb-1">Marque</label>
+                    <input
+                      type="text"
+                      value={newPieceForm.marque}
+                      onChange={e => setNewPieceForm(prev => ({ ...prev, marque: e.target.value }))}
+                      placeholder="Ex: Michelin, Bridgestone..."
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-bold text-slate-700 block mb-1">Dimensions / Référence</label>
+                    <input
+                      type="text"
+                      value={newPieceForm.dimensions}
+                      onChange={e => setNewPieceForm(prev => ({ ...prev, dimensions: e.target.value }))}
+                      placeholder="Ex: 315/80 R22.5 ou 12V 100Ah"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-bold text-slate-700 block mb-1">N° de Série</label>
+                    <input
+                      type="text"
+                      value={newPieceForm.numero_serie}
+                      onChange={e => setNewPieceForm(prev => ({ ...prev, numero_serie: e.target.value }))}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-mono"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-bold text-slate-700 block mb-1">
+                      {newPieceForm.type === 'PNEU' ? 'Sculpture (mm)' : 'Coût (DZD)'}
+                    </label>
+                    {newPieceForm.type === 'PNEU' ? (
+                      <input
+                        type="number"
+                        step="0.5"
+                        value={newPieceForm.profondeur_sculpture_mm}
+                        onChange={e => setNewPieceForm(prev => ({ ...prev, profondeur_sculpture_mm: Number(e.target.value) || 0 }))}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                      />
+                    ) : (
+                      <input
+                        type="number"
+                        value={newPieceForm.cout_achat_dzd}
+                        onChange={e => setNewPieceForm(prev => ({ ...prev, cout_achat_dzd: Number(e.target.value) || 0 }))}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                      />
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowAddPieceForm(false)}
+                    className="px-4 py-2 rounded-xl border border-slate-200 bg-white font-bold"
+                  >
+                    Annuler
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
+                  >
+                    Enregistrer le composant
+                  </button>
+                </div>
+              </form>
+            )}
 
             {/* Schéma graphique des essieux / pneus */}
             <div className="bg-slate-900 text-white p-6 rounded-2xl shadow-inner border border-slate-800">
@@ -713,23 +999,56 @@ export const FicheTechniqueMateriel: React.FC<FicheTechniqueMaterielProps> = ({
                       <td className="py-3 px-4 font-semibold text-slate-800">{p.position}</td>
                       <td className="py-3 px-4 text-slate-600">{p.date_installation}</td>
                       <td className="py-3 px-4">
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                          p.etat === 'ACTIF' || p.etat === 'NEUF' || p.etat === 'BON'
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : p.etat === 'A_REMPLACER' || p.etat === 'HORS_SERVICE'
-                            ? 'bg-rose-100 text-rose-800'
-                            : 'bg-amber-100 text-amber-800'
-                        }`}>
-                          {p.etat}
-                        </span>
+                        {onChangerEtatPiece ? (
+                          <select
+                            value={p.etat}
+                            onChange={e => onChangerEtatPiece(p.id, e.target.value as PieceRemplacable['etat'])}
+                            className={`px-2 py-1 rounded text-[11px] font-bold border cursor-pointer ${
+                              p.etat === 'ACTIF' || p.etat === 'NEUF' || p.etat === 'BON'
+                                ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                : p.etat === 'A_REMPLACER' || p.etat === 'HORS_SERVICE'
+                                ? 'bg-rose-50 text-rose-800 border-rose-200'
+                                : 'bg-amber-50 text-amber-800 border-amber-200'
+                            }`}
+                          >
+                            <option value="NEUF">NEUF</option>
+                            <option value="BON">BON</option>
+                            <option value="ACTIF">ACTIF</option>
+                            <option value="USURE_NORMALE">USURE NORMALE</option>
+                            <option value="USURE_50">USURE 50%</option>
+                            <option value="A_REMPLACER">À REMPLACER</option>
+                            <option value="HORS_SERVICE">HORS SERVICE</option>
+                          </select>
+                        ) : (
+                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                            p.etat === 'ACTIF' || p.etat === 'NEUF' || p.etat === 'BON'
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : p.etat === 'A_REMPLACER' || p.etat === 'HORS_SERVICE'
+                              ? 'bg-rose-100 text-rose-800'
+                              : 'bg-amber-100 text-amber-800'
+                          }`}>
+                            {p.etat}
+                          </span>
+                        )}
                       </td>
                       <td className="py-3 px-4 text-right">
-                        <button
-                          onClick={() => onRemplacerPiece?.(vehicule, p)}
-                          className="px-2 py-1 rounded bg-slate-100 hover:bg-indigo-50 hover:text-indigo-600 text-slate-700 font-bold text-[11px] transition"
-                        >
-                          Remplacer
-                        </button>
+                        <div className="flex items-center justify-end gap-1.5">
+                          <button
+                            onClick={() => onRemplacerPiece?.(vehicule, p)}
+                            className="px-2 py-1 rounded bg-slate-100 hover:bg-indigo-50 hover:text-indigo-600 text-slate-700 font-bold text-[11px] transition"
+                          >
+                            Remplacer
+                          </button>
+                          {onSupprimerPiece && (
+                            <button
+                              onClick={() => onSupprimerPiece(p.id)}
+                              title="Supprimer"
+                              className="p-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-600 transition"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}
