@@ -1,6 +1,6 @@
 ﻿'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Building2,
   Lock,
@@ -13,17 +13,79 @@ import {
   X,
   ShieldCheck,
   Sun,
-  Moon
+  Moon,
+  UserPlus,
+  User,
+  Phone
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 
 export const LoginView: React.FC = () => {
-  const { login, resetUserPassword, entreprise, theme, toggleTheme } = useApp();
+  const { login, setupInitialAdmin, resetUserPassword, entreprise, theme, toggleTheme } = useApp();
 
-  const [email, setEmail] = useState('admin@batiprom-dz.com');
-  const [password, setPassword] = useState('password123');
+  const [hasAdmin, setHasAdmin] = useState<boolean | null>(null);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  // État formulaire création du premier compte Administrateur (uniquement si hasAdmin === false)
+  const [setupForm, setSetupForm] = useState({
+    nom: '',
+    prenom: '',
+    email: '',
+    telephone: '+213 ',
+    password: '',
+    confirmPassword: ''
+  });
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/auth/setup-admin')
+      .then(r => r.json())
+      .then(data => {
+        if (active) setHasAdmin(Boolean(data?.hasAdmin));
+      })
+      .catch(() => {
+        if (active) setHasAdmin(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleSetupAdminSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage(null);
+    if (setupForm.password.length < 6) {
+      setErrorMessage('Le mot de passe doit contenir au moins 6 caractères.');
+      return;
+    }
+    if (setupForm.password !== setupForm.confirmPassword) {
+      setErrorMessage('Les deux mots de passe ne correspondent pas.');
+      return;
+    }
+    setIsLoading(true);
+    try {
+      const res = await setupInitialAdmin({
+        nom: setupForm.nom,
+        prenom: setupForm.prenom,
+        email: setupForm.email,
+        telephone: setupForm.telephone,
+        password: setupForm.password
+      });
+      if (!res.success) {
+        setErrorMessage(res.error || 'Erreur lors de la création du compte administrateur.');
+        // Re-vérifier si un admin existe déjà
+        const check = await fetch('/api/auth/setup-admin').then(r => r.json()).catch(() => ({ hasAdmin: true }));
+        setHasAdmin(Boolean(check?.hasAdmin));
+      }
+    } catch {
+      setErrorMessage('Erreur de connexion au serveur.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   // Forgot password modal state
   const [isResetModalOpen, setIsResetModalOpen] = useState(false);
@@ -100,11 +162,22 @@ export const LoginView: React.FC = () => {
         <div className="bg-white dark:bg-[#0b132b]/95 border border-slate-200 dark:border-slate-800/80 rounded-2xl p-5 sm:p-7 shadow-xl dark:shadow-2xl backdrop-blur-md">
           <div className="border-b border-slate-200 dark:border-slate-800 pb-3 mb-5">
             <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Lock className="w-4 h-4 text-orange-500 dark:text-orange-400" />
-              <span>Connexion Sécurisée</span>
+              {hasAdmin === false ? (
+                <>
+                  <UserPlus className="w-4 h-4 text-emerald-500" />
+                  <span>Première Utilisation : Créer le Compte Administrateur</span>
+                </>
+              ) : (
+                <>
+                  <Lock className="w-4 h-4 text-orange-500 dark:text-orange-400" />
+                  <span>Connexion Sécurisée</span>
+                </>
+              )}
             </h3>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-              Accès contrôlé par jeton de session et privilèges RBAC.
+              {hasAdmin === false
+                ? 'Aucun administrateur détecté. Créez le compte administrateur principal pour initialiser l’application (usage unique).'
+                : 'Accès contrôlé par jeton de session et privilèges RBAC.'}
             </p>
           </div>
 
@@ -115,6 +188,113 @@ export const LoginView: React.FC = () => {
             </div>
           )}
 
+          {hasAdmin === null ? (
+            <div className="py-10 text-center text-xs text-slate-500">
+              Vérification de la configuration initiale...
+            </div>
+          ) : hasAdmin === false ? (
+            <form onSubmit={handleSetupAdminSubmit} className="space-y-3.5">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Nom *</label>
+                  <div className="relative">
+                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                      <User className="w-3.5 h-3.5" />
+                    </div>
+                    <input
+                      type="text"
+                      required
+                      value={setupForm.nom}
+                      onChange={e => setSetupForm({ ...setupForm, nom: e.target.value })}
+                      placeholder="Nom"
+                      className="block w-full pl-8 pr-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Prénom *</label>
+                  <input
+                    type="text"
+                    required
+                    value={setupForm.prenom}
+                    onChange={e => setSetupForm({ ...setupForm, prenom: e.target.value })}
+                    placeholder="Prénom"
+                    className="block w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Email Administrateur *
+                </label>
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                    <Mail className="w-3.5 h-3.5" />
+                  </div>
+                  <input
+                    type="email"
+                    required
+                    value={setupForm.email}
+                    onChange={e => setSetupForm({ ...setupForm, email: e.target.value })}
+                    placeholder="admin@entreprise.dz"
+                    className="block w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Téléphone</label>
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                    <Phone className="w-3.5 h-3.5" />
+                  </div>
+                  <input
+                    type="text"
+                    value={setupForm.telephone}
+                    onChange={e => setSetupForm({ ...setupForm, telephone: e.target.value })}
+                    className="block w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Mot de passe *</label>
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={setupForm.password}
+                    onChange={e => setSetupForm({ ...setupForm, password: e.target.value })}
+                    placeholder="Min. 6 caractères"
+                    className="block w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Confirmer *</label>
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={setupForm.confirmPassword}
+                    onChange={e => setSetupForm({ ...setupForm, confirmPassword: e.target.value })}
+                    placeholder="Répéter"
+                    className="block w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={isLoading}
+                className="w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-semibold shadow-lg transition-colors flex items-center justify-center gap-2 mt-2 disabled:opacity-50 text-xs cursor-pointer"
+              >
+                <UserPlus className="w-4 h-4" />
+                <span>{isLoading ? 'Initialisation...' : 'Créer le Compte Administrateur & Démarrer'}</span>
+              </button>
+            </form>
+          ) : (
           <form onSubmit={handleLoginSubmit} className="space-y-4">
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
@@ -176,6 +356,7 @@ export const LoginView: React.FC = () => {
               <ArrowRight className="w-4 h-4" />
             </button>
           </form>
+          )}
 
           <div className="mt-6 pt-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-center gap-4 text-[11px] text-slate-500">
             <div className="flex items-center gap-1">

@@ -112,6 +112,7 @@ interface AppContextType {
   currentUser: Utilisateur | null;
   isAuthenticated: boolean;
   login: (email: string, password: string, deviceInfo?: string) => Promise<{ success: boolean; error?: string }>;
+  setupInitialAdmin: (data: { nom: string; prenom: string; email: string; telephone: string; password: string }) => Promise<{ success: boolean; error?: string }>;
   logout: () => void;
   switchUserPersona: (user: Utilisateur) => void;
   resetUserPassword: (email: string, newPassword?: string) => { success: boolean; message: string; tempPassword?: string };
@@ -871,6 +872,33 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       );
     }
     return { success: res.success, error: res.error };
+  };
+
+  const setupInitialAdmin = async (data: {
+    nom: string;
+    prenom: string;
+    email: string;
+    telephone: string;
+    password: string;
+  }): Promise<{ success: boolean; error?: string }> => {
+    try {
+      const resp = await fetch('/api/auth/setup-admin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+      const json = await resp.json();
+      if (!resp.ok || !json.user) {
+        return { success: false, error: json.error || 'Impossible de créer le compte administrateur.' };
+      }
+
+      authService.registerExternalUserWithPassword(json.user, data.password);
+      setUtilisateurs(authService.getAllUsers());
+
+      return await login(data.email, data.password, 'Configuration Initiale Administrateur');
+    } catch {
+      return { success: false, error: 'Erreur réseau lors de la création du compte administrateur.' };
+    }
   };
 
   const logout = () => {
@@ -4907,6 +4935,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         currentUser,
         isAuthenticated: !!currentUser,
         login,
+        setupInitialAdmin,
         logout,
         switchUserPersona,
         resetUserPassword,

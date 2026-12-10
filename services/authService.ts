@@ -526,6 +526,20 @@ export class AuthService {
     return newUser;
   }
 
+  public registerExternalUserWithPassword(user: Utilisateur, password: string): void {
+    const cleanEmail = user.email.trim().toLowerCase();
+    const existingIdx = this.users.findIndex(u => u.id === user.id || u.email.toLowerCase() === cleanEmail);
+    if (existingIdx >= 0) {
+      this.users[existingIdx] = user;
+    } else {
+      this.users.unshift(user);
+    }
+    USER_PASSWORDS[cleanEmail] = password;
+    const storage = loadSavedPasswords();
+    storage[cleanEmail] = password;
+    savePasswordsToStorage(storage);
+  }
+
   public updateUser(id: string, updates: Partial<Utilisateur>): Utilisateur {
     const userIndex = this.users.findIndex(u => u.id === id);
     if (userIndex === -1) {
