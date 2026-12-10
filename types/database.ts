@@ -933,7 +933,24 @@ export interface PretOutillage {
   beneficiaire_nom: string;
   quantite: number;
   date_sortie: string;
+  heure_sortie?: string;
   date_retour_prevue?: string;
+  observations?: string;
+}
+
+export interface MouvementOutillageJournalier {
+  id: string;
+  chantier_id: string;
+  outillage_id: string;
+  code_outil: string;
+  designation: string;
+  type_mouvement: 'SORTIE' | 'ENTREE';
+  quantite: number;
+  beneficiaire_nom: string;
+  date: string;
+  heure: string;
+  etat_outil?: OutillageEtat;
+  operateur_nom: string;
   observations?: string;
 }
 

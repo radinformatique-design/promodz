@@ -12,7 +12,9 @@ import {
   AlertTriangle,
   XCircle,
   Eye,
-  UserCheck
+  UserCheck,
+  Clock,
+  Calendar
 } from 'lucide-react';
 import {
   Chantier,
@@ -48,12 +50,16 @@ export const OutillagePanel: React.FC<OutillagePanelProps> = ({
 }) => {
   const {
     outillagesMagasin,
+    mouvementsOutillage,
     ajouterOutillage,
     preterOutillage,
     retournerOutillage,
     supprimerOutillage
   } = useApp();
 
+  const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
+  const [subTab, setSubTab] = useState<'inventaire' | 'journal'>('inventaire');
+  const [journalDateFilter, setJournalDateFilter] = useState<string>(todayStr);
   const [searchTerm, setSearchTerm] = useState('');
   const [catFilter, setCatFilter] = useState<string>('ALL');
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -97,6 +103,22 @@ export const OutillagePanel: React.FC<OutillagePanelProps> = ({
       return true;
     });
   }, [outillagesMagasin, chantierIds, catFilter, searchTerm]);
+
+  const scopedMouvements = useMemo(() => {
+    return mouvementsOutillage.filter(m => {
+      if (chantierIds.length > 0 && !chantierIds.includes(m.chantier_id)) return false;
+      if (journalDateFilter && m.date !== journalDateFilter) return false;
+      if (searchTerm) {
+        const q = searchTerm.toLowerCase();
+        return (
+          m.designation.toLowerCase().includes(q) ||
+          m.code_outil.toLowerCase().includes(q) ||
+          m.beneficiaire_nom.toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  }, [mouvementsOutillage, chantierIds, journalDateFilter, searchTerm]);
 
   const stats = useMemo(() => {
     const totalUnites = scopedOutils.reduce((acc, o) => acc + o.quantite_totale, 0);
@@ -388,6 +410,30 @@ export const OutillagePanel: React.FC<OutillagePanelProps> = ({
         </form>
       )}
 
+      {/* Sous-onglets : Inventaire vs Journal Quotidien */}
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          onClick={() => setSubTab('inventaire')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
+            subTab === 'inventaire'
+              ? 'bg-slate-900 text-white shadow-xs'
+              : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+          }`}
+        >
+          <Wrench className="w-3.5 h-3.5" /> Inventaire & Sorties/Entrées en cours ({scopedOutils.length})
+        </button>
+        <button
+          onClick={() => setSubTab('journal')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
+            subTab === 'journal'
+              ? 'bg-slate-900 text-white shadow-xs'
+              : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+          }`}
+        >
+          <Clock className="w-3.5 h-3.5" /> Journal Quotidien Entrées / Sorties ({scopedMouvements.length})
+        </button>
+      </div>
+
       {/* Filtres */}
       <div className="bg-white rounded-2xl border border-slate-200 p-3 flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
@@ -400,21 +446,106 @@ export const OutillagePanel: React.FC<OutillagePanelProps> = ({
             className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs"
           />
         </div>
-        <select
-          value={catFilter}
-          onChange={e => setCatFilter(e.target.value)}
-          className="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white font-semibold"
-        >
-          <option value="ALL">Toutes catégories</option>
-          {Object.entries(CATEGORIE_LABELS).map(([k, lbl]) => (
-            <option key={k} value={k}>
-              {lbl}
-            </option>
-          ))}
-        </select>
+        {subTab === 'inventaire' ? (
+          <select
+            value={catFilter}
+            onChange={e => setCatFilter(e.target.value)}
+            className="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white font-semibold"
+          >
+            <option value="ALL">Toutes catégories</option>
+            {Object.entries(CATEGORIE_LABELS).map(([k, lbl]) => (
+              <option key={k} value={k}>
+                {lbl}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <div className="flex items-center gap-2">
+            <Calendar className="w-4 h-4 text-slate-400" />
+            <input
+              type="date"
+              value={journalDateFilter}
+              onChange={e => setJournalDateFilter(e.target.value)}
+              className="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white font-semibold"
+            />
+            <button
+              type="button"
+              onClick={() => setJournalDateFilter(todayStr)}
+              className="px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold border border-amber-200"
+            >
+              Aujourd&apos;hui
+            </button>
+            <button
+              type="button"
+              onClick={() => setJournalDateFilter('')}
+              className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold"
+            >
+              Tout voir
+            </button>
+          </div>
+        )}
       </div>
 
+      {/* Tableau Journal Quotidien */}
+      {subTab === 'journal' && (
+        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
+                <tr>
+                  <th className="py-3 px-4">Date & Heure</th>
+                  <th className="py-3 px-4">Mouvement</th>
+                  <th className="py-3 px-4">Outillage</th>
+                  <th className="py-3 px-4 text-center">Qté</th>
+                  <th className="py-3 px-4">Ouvrier / Bénéficiaire</th>
+                  <th className="py-3 px-4">État / Opérateur</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {scopedMouvements.map(m => (
+                  <tr key={m.id} className="hover:bg-slate-50">
+                    <td className="py-3 px-4 font-mono">
+                      <span className="font-bold text-slate-800">{m.date}</span>{' '}
+                      <span className="text-indigo-600 font-bold">{m.heure}</span>
+                    </td>
+                    <td className="py-3 px-4">
+                      {m.type_mouvement === 'SORTIE' ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-800 font-bold text-[10px]">
+                          <ArrowUpRight className="w-3 h-3" /> SORTIE TRAVAIL
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">
+                          <RotateCcw className="w-3 h-3" /> ENTRÉE / RETOUR
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-3 px-4">
+                      <span className="font-mono text-[11px] font-bold text-amber-700">{m.code_outil}</span>{' '}
+                      <span className="font-bold text-slate-900">{m.designation}</span>
+                    </td>
+                    <td className="py-3 px-4 text-center font-mono font-bold">{m.quantite}</td>
+                    <td className="py-3 px-4 font-semibold text-slate-800">{m.beneficiaire_nom}</td>
+                    <td className="py-3 px-4 text-slate-600">
+                      {m.etat_outil && <span className="font-semibold">{m.etat_outil} • </span>}
+                      <span>{m.operateur_nom}</span>
+                    </td>
+                  </tr>
+                ))}
+                {scopedMouvements.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="py-10 text-center text-slate-400">
+                      Aucun mouvement d&apos;outillage enregistré {journalDateFilter ? `pour le ${journalDateFilter}` : ''}.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {/* Tableau des outillages */}
+      {subTab === 'inventaire' && (
       <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -482,7 +613,8 @@ export const OutillagePanel: React.FC<OutillagePanelProps> = ({
                             <div className="flex items-center gap-1.5">
                               <UserCheck className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
                               <span>
-                                <strong>{p.beneficiaire_nom}</strong> ({p.quantite} u. • depuis {p.date_sortie})
+                                <strong>{p.beneficiaire_nom}</strong> ({p.quantite} u. • sorti {p.date_sortie}
+                                {p.heure_sortie ? ` à ${p.heure_sortie}` : ''})
                               </span>
                             </div>
                             {canManage && (
@@ -515,11 +647,16 @@ export const OutillagePanel: React.FC<OutillagePanelProps> = ({
                           disabled={o.quantite_disponible <= 0}
                           onClick={() => {
                             setPretTarget(o);
-                            setPretForm({ beneficiaire_nom: '', quantite: 1, date_retour_prevue: '', observations: '' });
+                            setPretForm({
+                              beneficiaire_nom: '',
+                              quantite: 1,
+                              date_retour_prevue: todayStr,
+                              observations: ''
+                            });
                           }}
                           className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white font-bold text-[11px] flex items-center gap-1"
                         >
-                          <ArrowUpRight className="w-3.5 h-3.5" /> Prêter
+                          <ArrowUpRight className="w-3.5 h-3.5" /> Sortie Jour
                         </button>
                         <button
                           onClick={() => showMsg(supprimerOutillage(o.id))}
@@ -544,6 +681,7 @@ export const OutillagePanel: React.FC<OutillagePanelProps> = ({
           </table>
         </div>
       </div>
+      )}
     </div>
   );
 };

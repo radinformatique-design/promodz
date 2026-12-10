@@ -39,6 +39,7 @@ import {
   InventaireMagasin,
   OutillageMagasin,
   OutillageEtat,
+  MouvementOutillageJournalier,
   Vehicule,
   Entretien,
   PieceRemplacable,
@@ -295,6 +296,7 @@ interface AppContextType {
 
   // Outillages Magasin (gérés par Magasinier, consultables par les comptes autorisés)
   outillagesMagasin: OutillageMagasin[];
+  mouvementsOutillage: MouvementOutillageJournalier[];
   ajouterOutillage: (data: Omit<OutillageMagasin, 'id' | 'quantite_disponible' | 'prets_actifs' | 'updated_at'>) => { success: boolean; message: string; outil?: OutillageMagasin };
   preterOutillage: (outillageId: string, beneficiaireNom: string, quantite: number, dateRetourPrevue?: string, observations?: string) => { success: boolean; message: string };
   retournerOutillage: (outillageId: string, pretId: string, etatRetour: OutillageEtat) => { success: boolean; message: string };
@@ -460,6 +462,24 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       } catch {}
     }
   }, [outillagesMagasin]);
+
+  const [mouvementsOutillage, setMouvementsOutillage] = useState<MouvementOutillageJournalier[]>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem('batiprom_mouvements_outillage');
+        if (saved) return JSON.parse(saved);
+      } catch {}
+    }
+    return [];
+  });
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem('batiprom_mouvements_outillage', JSON.stringify(mouvementsOutillage));
+      } catch {}
+    }
+  }, [mouvementsOutillage]);
 
   // Matériel & Parc Automobile
   const [vehicules, setVehicules] = useState<Vehicule[]>([]);
@@ -3364,12 +3384,16 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     if (quantite <= 0 || quantite > outil.quantite_disponible) {
       return { success: false, message: `Quantité disponible insuffisante (${outil.quantite_disponible} disponible).` };
     }
+    const now = new Date();
+    const dateStr = now.toISOString().split('T')[0];
+    const heureStr = now.toTimeString().slice(0, 5);
     const pret = {
       id: `pret-${Date.now()}`,
       beneficiaire_nom: beneficiaireNom.trim(),
       quantite,
-      date_sortie: new Date().toISOString().split('T')[0],
-      date_retour_prevue: dateRetourPrevue || undefined,
+      date_sortie: dateStr,
+      heure_sortie: heureStr,
+      date_retour_prevue: dateRetourPrevue || dateStr,
       observations: observations?.trim() || undefined
     };
     setOutillagesMagasin(prev =>
@@ -3379,13 +3403,29 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
               ...o,
               quantite_disponible: o.quantite_disponible - quantite,
               prets_actifs: [pret, ...o.prets_actifs],
-              updated_at: new Date().toISOString()
+              updated_at: now.toISOString()
             }
           : o
       )
     );
-    logOperation('MODIFICATION', 'MAGASIN', 'outillages_magasin', outillageId, `Prêt outillage ${outil.designation} (${quantite}) à ${beneficiaireNom}`, outil.chantier_id);
-    return { success: true, message: `${quantite} × ${outil.designation} prêté(s) à ${beneficiaireNom}.` };
+    const mvtSortie: MouvementOutillageJournalier = {
+      id: `mvt-out-${Date.now()}`,
+      chantier_id: outil.chantier_id,
+      outillage_id: outil.id,
+      code_outil: outil.code_outil,
+      designation: outil.designation,
+      type_mouvement: 'SORTIE',
+      quantite,
+      beneficiaire_nom: beneficiaireNom.trim(),
+      date: dateStr,
+      heure: heureStr,
+      etat_outil: outil.etat,
+      operateur_nom: currentUser ? `${currentUser.prenom} ${currentUser.nom}` : 'Magasinier',
+      observations: observations?.trim() || undefined
+    };
+    setMouvementsOutillage(prev => [mvtSortie, ...prev]);
+    logOperation('MODIFICATION', 'MAGASIN', 'outillages_magasin', outillageId, `Sortie outillage ${outil.designation} (${quantite}) à ${beneficiaireNom} à ${heureStr}`, outil.chantier_id);
+    return { success: true, message: `Sortie enregistrée (${heureStr}) : ${quantite} × ${outil.designation} → ${beneficiaireNom}.` };
   };
 
   const retournerOutillage = (
@@ -3401,6 +3441,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     const pret = outil.prets_actifs.find(p => p.id === pretId);
     if (!pret) return { success: false, message: 'Prêt introuvable.' };
 
+    const now = new Date();
+    const dateStr = now.toISOString().split('T')[0];
+    const heureStr = now.toTimeString().slice(0, 5);
     const newDispo = etatRetour === 'HORS_SERVICE' ? outil.quantite_disponible : outil.quantite_disponible + pret.quantite;
     setOutillagesMagasin(prev =>
       prev.map(o =>
@@ -3410,13 +3453,28 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
               quantite_disponible: Math.min(o.quantite_totale, newDispo),
               etat: etatRetour,
               prets_actifs: o.prets_actifs.filter(p => p.id !== pretId),
-              updated_at: new Date().toISOString()
+              updated_at: now.toISOString()
             }
           : o
       )
     );
-    logOperation('MODIFICATION', 'MAGASIN', 'outillages_magasin', outillageId, `Retour outillage ${outil.designation} (${pret.quantite}) par ${pret.beneficiaire_nom} -> ${etatRetour}`, outil.chantier_id);
-    return { success: true, message: `Retour enregistré (${pret.quantite} × ${outil.designation}, état: ${etatRetour}).` };
+    const mvtEntree: MouvementOutillageJournalier = {
+      id: `mvt-out-${Date.now()}`,
+      chantier_id: outil.chantier_id,
+      outillage_id: outil.id,
+      code_outil: outil.code_outil,
+      designation: outil.designation,
+      type_mouvement: 'ENTREE',
+      quantite: pret.quantite,
+      beneficiaire_nom: pret.beneficiaire_nom,
+      date: dateStr,
+      heure: heureStr,
+      etat_outil: etatRetour,
+      operateur_nom: currentUser ? `${currentUser.prenom} ${currentUser.nom}` : 'Magasinier'
+    };
+    setMouvementsOutillage(prev => [mvtEntree, ...prev]);
+    logOperation('MODIFICATION', 'MAGASIN', 'outillages_magasin', outillageId, `Entrée/retour outillage ${outil.designation} (${pret.quantite}) par ${pret.beneficiaire_nom} à ${heureStr} -> ${etatRetour}`, outil.chantier_id);
+    return { success: true, message: `Entrée enregistrée (${heureStr}) : ${pret.quantite} × ${outil.designation}, état: ${etatRetour}.` };
   };
 
   const supprimerOutillage = (outillageId: string): { success: boolean; message: string } => {
@@ -4926,6 +4984,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         transfertsInterChantier,
         inventairesMagasin,
         outillagesMagasin,
+        mouvementsOutillage,
         ajouterOutillage,
         preterOutillage,
         retournerOutillage,
