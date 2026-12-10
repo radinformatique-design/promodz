@@ -29,6 +29,7 @@ import {
   ShieldAlert,
   Database,
   Download,
+  FileDown,
   Upload,
   BookOpen,
   FileCheck,
@@ -477,6 +478,112 @@ export const AdministrationView: React.FC = () => {
     setTimeout(() => setMatrixSuccessMsg(null), 3000);
   };
 
+  const handleExportMatrixPDF = () => {
+    const win = window.open('', '_blank', 'width=1200,height=800');
+    if (!win) {
+      alert('Veuillez autoriser les fenêtres pop-up pour exporter la matrice RBAC en PDF.');
+      return;
+    }
+
+    const esc = (s: string) =>
+      String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+
+    const roleHeaders = filteredRoles
+      .map(r => `<th class="role-col">${esc(r.libelle.replace(' (Central)', '').replace(' (Chantier)', ''))}</th>`)
+      .join('');
+
+    const moduleSections = filteredModules
+      .map(mod => {
+        const rows = ACTIONS_LIST.map(action => {
+          const permId = `perm-${mod.code.toLowerCase()}-${action.toLowerCase()}`;
+          const cells = filteredRoles
+            .map(role => {
+              const isAdminRole = role.code === 'ADMINISTRATEUR' || role.id === 'e1765d0a-e4f1-6f94-9f3c-d757a576d60e';
+              const roleIds = getAllRoleIdentifiers(role.id);
+              const granted =
+                isAdminRole ||
+                matrixState.some(rp => roleIds.includes(rp.role_id) && rp.permission_id === permId);
+              return granted
+                ? `<td class="cell-yes">✓</td>`
+                : `<td class="cell-no">—</td>`;
+            })
+            .join('');
+          return `<tr><td class="action-col">${esc(action)}</td>${cells}</tr>`;
+        }).join('');
+
+        return `
+          <div class="module-block">
+            <div class="module-title">${esc(mod.libelle)} <span class="module-code">[${esc(mod.code)} · ${esc(mod.categorie)}]</span></div>
+            <table>
+              <thead>
+                <tr>
+                  <th class="action-col">Action</th>
+                  ${roleHeaders}
+                </tr>
+              </thead>
+              <tbody>
+                ${rows}
+              </tbody>
+            </table>
+          </div>
+        `;
+      })
+      .join('');
+
+    const nowLabel = new Date().toLocaleString('fr-DZ');
+    const html = `<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <title>Matrice RBAC - BatiProm Algérie</title>
+  <style>
+    @page { size: A4 landscape; margin: 10mm; }
+    body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; margin: 0; padding: 16px; font-size: 10px; }
+    .header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #0f172a; padding-bottom: 8px; margin-bottom: 14px; }
+    .header h1 { margin: 0; font-size: 16px; color: #0f172a; }
+    .header p { margin: 2px 0 0; font-size: 10px; color: #475569; }
+    .meta { text-align: right; font-size: 9px; color: #475569; }
+    .module-block { margin-bottom: 12px; page-break-inside: avoid; }
+    .module-title { background: #1e293b; color: #fff; padding: 5px 8px; font-weight: bold; font-size: 11px; border-radius: 4px 4px 0 0; }
+    .module-code { font-weight: normal; font-size: 9px; color: #cbd5e1; margin-left: 6px; }
+    table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    th, td { border: 1px solid #cbd5e1; padding: 4px 3px; text-align: center; word-wrap: break-word; }
+    th { background: #f1f5f9; font-size: 8.5px; color: #334155; }
+    .action-col { width: 85px; text-align: left; padding-left: 6px; font-weight: bold; background: #f8fafc; }
+    .role-col { font-size: 8px; }
+    .cell-yes { color: #059669; font-weight: bold; background: #ecfdf5; font-size: 11px; }
+    .cell-no { color: #94a3b8; }
+    .footer { margin-top: 14px; border-top: 1px solid #cbd5e1; padding-top: 6px; font-size: 9px; color: #64748b; display: flex; justify-content: space-between; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <h1>Matrice des Habilitations RBAC — BatiProm Algérie</h1>
+      <p>${filteredModules.length} module(s) • ${filteredRoles.length} rôle(s) • 7 actions indépendantes (Règle N°11)</p>
+    </div>
+    <div class="meta">
+      <div>Exporté le : <strong>${esc(nowLabel)}</strong></div>
+      <div>Légende : ✓ Autorisé · — Non autorisé</div>
+    </div>
+  </div>
+  ${moduleSections}
+  <div class="footer">
+    <span>Document généré depuis Administration → Matrice RBAC</span>
+    <span>Sécurité RBAC Certifiée</span>
+  </div>
+  <script>window.onload = function() { setTimeout(function() { window.print(); }, 250); };</script>
+</body>
+</html>`;
+
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
+  };
+
   // Filtering users
   const filteredUsers = utilisateurs.filter(u => {
     const matchesSearch = `${u.prenom} ${u.nom}`.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -867,7 +974,15 @@ export const AdministrationView: React.FC = () => {
                 </p>
               </div>
 
-              <div className="flex items-center gap-3 shrink-0">
+              <div className="flex flex-wrap items-center gap-3 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleExportMatrixPDF}
+                  className="flex items-center gap-1.5 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                >
+                  <FileDown className="w-4 h-4" />
+                  <span>Exporter en PDF</span>
+                </button>
                 {matrixChangedCount > 0 && (
                   <button
                     onClick={handleResetMatrix}
