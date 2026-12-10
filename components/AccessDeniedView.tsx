@@ -1,14 +1,12 @@
 'use client';
 
 import React from 'react';
-import { ShieldAlert, ArrowLeft, UserCheck, Lock } from 'lucide-react';
+import { ShieldAlert, ArrowLeft, Lock } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { getDefaultNavForUser } from '../lib/modularPermissions';
 
 export const AccessDeniedView: React.FC = () => {
-  const { securityViolation, clearSecurityViolation, setActiveNav, currentUser, switchUserPersona, utilisateurs } = useApp();
-
-  const adminUser = utilisateurs.find(u => u.role_id === 'role-admin');
+  const { securityViolation, clearSecurityViolation, setActiveNav, currentUser } = useApp();
 
   return (
     <div className="bg-white border-2 border-rose-200 rounded-2xl p-8 max-w-2xl mx-auto my-12 text-center shadow-lg">
@@ -54,19 +52,6 @@ export const AccessDeniedView: React.FC = () => {
           <ArrowLeft className="w-4 h-4" />
           <span>Retourner à mon espace ({currentUser?.type === 'CHANTIER' ? 'Chantier' : 'Tableau de bord'})</span>
         </button>
-
-        {adminUser && (
-          <button
-            onClick={() => {
-              switchUserPersona(adminUser);
-              clearSecurityViolation();
-            }}
-            className="w-full sm:w-auto px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
-          >
-            <UserCheck className="w-4 h-4" />
-            <span>Tester en Administrateur Global</span>
-          </button>
-        )}
       </div>
     </div>
   );

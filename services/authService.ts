@@ -26,9 +26,7 @@ import {
 
 // Default initial system password for administrative setup
 const DEFAULT_SYSTEM_PASSWORD = 'password123';
-const USER_PASSWORDS: Record<string, string> = {
-  'admin@batiprom-dz.com': DEFAULT_SYSTEM_PASSWORD
-};
+const USER_PASSWORDS: Record<string, string> = {};
 
 function loadSavedPasswords(): Record<string, string> {
   if (typeof window !== 'undefined' && window.localStorage) {
@@ -74,7 +72,7 @@ export interface VerificationResult {
 }
 
 export class AuthService {
-  private users: Utilisateur[] = [INITIAL_ADMIN_USER, INITIAL_GERANT_USER];
+  private users: Utilisateur[] = [];
   private roles: Role[] = [...SYSTEM_ROLES];
   private permissions: Permission[] = [...SYSTEM_PERMISSIONS];
   private rolePermissions: RolePermission[] = [...SYSTEM_ROLE_PERMISSIONS];
@@ -96,20 +94,15 @@ export class AuthService {
   }
 
   public setUsers(users: Utilisateur[]) {
-    if (users && users.length > 0) {
-      const hasGerant = users.some(
+    this.users = [...(users || [])];
+    if (this.currentAuthenticatedUser) {
+      const found = this.users.find(
         u =>
-          u.role_id === 'role-gerant' ||
-          u.role_id === '7c9e6679-7425-40de-944b-e07fc1f90ae7' ||
-          u.email.toLowerCase() === INITIAL_GERANT_USER.email.toLowerCase()
+          u.email.toLowerCase() === this.currentAuthenticatedUser?.email.toLowerCase() ||
+          u.id === this.currentAuthenticatedUser?.id
       );
-      this.users = hasGerant ? [...users] : [...users, INITIAL_GERANT_USER];
-      // Si l'utilisateur connecté existe dans les nouveaux utilisateurs, on le met à jour
-      if (this.currentAuthenticatedUser) {
-        const found = this.users.find(u => u.email.toLowerCase() === this.currentAuthenticatedUser?.email.toLowerCase() || u.id === this.currentAuthenticatedUser?.id);
-        if (found) {
-          this.currentAuthenticatedUser = found;
-        }
+      if (found) {
+        this.currentAuthenticatedUser = found;
       }
     }
   }

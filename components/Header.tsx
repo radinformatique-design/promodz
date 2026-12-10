@@ -30,8 +30,6 @@ export const Header: React.FC = () => {
     setSelectedChantierId,
     currentChantier,
     currentUser,
-    switchUserPersona,
-    utilisateurs,
     unreadNotificationsCount,
     unreadMessagesCount,
     setActiveNav,
@@ -69,8 +67,6 @@ export const Header: React.FC = () => {
   };
 
   const isSiteUser = currentUser?.type === 'CHANTIER';
-  const centralUsers = utilisateurs.filter(u => u.type === 'CENTRAL');
-  const siteUsers = utilisateurs.filter(u => u.type === 'CHANTIER');
 
   return (
     <header className="h-14 sm:h-16 bg-white dark:bg-[#070d1f] border-b border-slate-200 dark:border-slate-800/80 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4 shrink-0 z-20 pt-[env(safe-area-inset-top,0px)]">
@@ -261,66 +257,17 @@ export const Header: React.FC = () => {
             </button>
 
             {isUserDropdownOpen && (
-              <div className="absolute right-0 mt-1.5 w-72 sm:w-80 max-w-[92vw] bg-white dark:bg-[#0b132b] rounded-xl shadow-2xl border border-slate-200 dark:border-slate-800 py-2 z-30 text-xs max-h-[480px] overflow-y-auto">
-                <div className="px-3 py-1.5 text-[10px] uppercase font-semibold text-slate-400 tracking-wider border-b border-slate-100 flex items-center justify-between">
-                  <span>Simulateur RBAC ({utilisateurs.length} Comptes)</span>
-                  <Shield className="w-3.5 h-3.5 text-slate-400" />
+              <div className="absolute right-0 mt-1.5 w-64 max-w-[92vw] bg-white dark:bg-[#0b132b] rounded-xl shadow-2xl border border-slate-200 dark:border-slate-800 py-2 z-30 text-xs">
+                <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-800">
+                  <div className="font-bold text-slate-900 dark:text-white truncate">
+                    {currentUser.prenom} {currentUser.nom}
+                  </div>
+                  <div className="text-[11px] text-slate-500 truncate">{currentUser.poste}</div>
+                  <div className="text-[10px] text-slate-400 truncate mt-0.5">{currentUser.email}</div>
                 </div>
-
-                {/* Groupe A: Centraux */}
-                <div className="px-3 py-1 text-[10px] font-bold text-blue-700 dark:text-blue-400 uppercase tracking-wider bg-blue-50/50 dark:bg-blue-950/40 mt-1">
-                  A. Utilisateurs Centraux ({centralUsers.length})
-                </div>
-                {centralUsers.map((u) => (
-                  <button
-                    key={u.id}
-                    onClick={() => {
-                      switchUserPersona(u);
-                      setIsUserDropdownOpen(false);
-                    }}
-                    className={`w-full px-3 py-1.5 text-left flex items-start gap-2 hover:bg-slate-50 transition-colors ${
-                      currentUser.id === u.id ? 'bg-orange-50 dark:bg-orange-950/40 text-orange-900 dark:text-orange-200 font-semibold' : 'text-slate-700'
-                    }`}
-                  >
-                    <div className="w-5 h-5 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-[9px] shrink-0 mt-0.5">
-                      {u.prenom[0]}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-[11px]">{u.prenom} {u.nom}</div>
-                      <div className="text-[10px] text-slate-400 truncate">{u.poste}</div>
-                    </div>
-                    {currentUser.id === u.id && <Check className="w-3.5 h-3.5 text-orange-500 shrink-0 mt-1" />}
-                  </button>
-                ))}
-
-                {/* Groupe B: Chantiers */}
-                <div className="px-3 py-1 text-[10px] font-bold text-amber-700 dark:text-amber-400 uppercase tracking-wider bg-amber-50/50 dark:bg-amber-950/40 mt-2">
-                  B. Utilisateurs des Chantiers ({siteUsers.length})
-                </div>
-                {siteUsers.map((u) => (
-                  <button
-                    key={u.id}
-                    onClick={() => {
-                      switchUserPersona(u);
-                      setIsUserDropdownOpen(false);
-                    }}
-                    className={`w-full px-3 py-1.5 text-left flex items-start gap-2 hover:bg-slate-50 transition-colors ${
-                      currentUser.id === u.id ? 'bg-amber-50 text-amber-900 font-semibold' : 'text-slate-700'
-                    }`}
-                  >
-                    <div className="w-5 h-5 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center font-bold text-[9px] shrink-0 mt-0.5">
-                      {u.prenom[0]}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-[11px]">{u.prenom} {u.nom}</div>
-                      <div className="text-[10px] text-slate-400 truncate">{u.poste}</div>
-                    </div>
-                    {currentUser.id === u.id && <Check className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-1" />}
-                  </button>
-                ))}
 
                 {/* Security & Logout options */}
-                <div className="mt-2 pt-2 border-t border-slate-100 px-2 space-y-1">
+                <div className="mt-1 px-2 space-y-1">
                   <button
                     onClick={() => {
                       setIsUserDropdownOpen(false);
