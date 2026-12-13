@@ -330,7 +330,8 @@ export const LoginView: React.FC = () => {
                   }}
                   className="text-[11px] text-orange-600 dark:text-orange-400 hover:text-orange-500 transition-colors"
                 >
-                  <!--Mot de passe oublié ?-->
+                  
+                  {/* Mot de passe oublié ?*/}
                 </button>
               </div>
               <div className="relative">
